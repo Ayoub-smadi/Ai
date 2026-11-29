@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
+import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 
 const router: IRouter = Router();
 const requestSchema = z.object({
@@ -9,7 +10,8 @@ const requestSchema = z.object({
     role: z.enum(["user", "assistant"]),
     content: z.string().trim().min(1).max(1600),
   })).max(8).optional(),
-  context: z.enum(["chat", "plant-treatment", "plants", "landscape-editor"]).optional(),
+  context: z.enum(["chat", "plant-treatment", "plants", "landscape-editor", "irrigation-plan"]).optional(),
+  accountId: z.string().max(128).optional(),
 }).strict();
 const responseSchema = z.object({ reply: z.string().min(1).max(4000) });
 
@@ -45,7 +47,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     res.status(400).json({ error: "INVALID_REQUEST" });
     return;
   }
-  const { message, history = [], context = "chat" } = parsed.data;
+  const { message, history = [], context = "chat", accountId } = parsed.data;
   if (isClearlyOutsideAgriculture(message)) {
     res.json(responseSchema.parse({ reply: OUT_OF_SCOPE_REPLY }));
     return;
@@ -59,6 +61,25 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
   if (!apiKey) {
     res.status(503).json({ error: "AI_NOT_CONFIGURED" });
     return;
+  }
+
+  const accountKey = accountKeyFrom(accountId);
+  if (!accountKey) {
+    res.status(401).json({ error: "ACCOUNT_REQUIRED" });
+    return;
+  }
+  const subscriptionActive = await hasActiveSubscription(accountKey);
+  if (context === "landscape-editor" || context === "irrigation-plan") {
+    if (!subscriptionActive) {
+      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: context === "landscape-editor" ? "landscape" : "irrigation" });
+      return;
+    }
+  } else if (!subscriptionActive) {
+    const usage = await consumeFreeUse(accountKey, "chat");
+    if (!usage.allowed) {
+      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "chat", used: usage.used, limit: usage.limit });
+      return;
+    }
   }
 
   const systemPrompt = [

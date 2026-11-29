@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
+import { accountKeyFrom, hasActiveSubscription } from "../lib/ai-entitlements";
 
 const pointSchema = z.object({
   x: z.number().min(0).max(100),
@@ -78,6 +79,7 @@ const availablePlantSchema = z.object({
 
 const recordSchema = z.record(z.string(), z.unknown());
 const requestSchema = z.object({
+  accountId: z.string().max(128),
   message: z.string().min(1).max(4000),
   history: z.array(z.object({
     role: z.enum(["user", "assistant"]),
@@ -159,6 +161,15 @@ router.post("/landscape-ai/generate", async (req, res): Promise<void> => {
   const parsed = requestSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "INVALID_REQUEST" });
+    return;
+  }
+  const accountKey = accountKeyFrom(parsed.data.accountId);
+  if (!accountKey) {
+    res.status(401).json({ error: "ACCOUNT_REQUIRED" });
+    return;
+  }
+  if (!(await hasActiveSubscription(accountKey))) {
+    res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "landscape" });
     return;
   }
   const { message, history = [], plan } = parsed.data;

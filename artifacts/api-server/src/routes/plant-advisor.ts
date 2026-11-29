@@ -2,8 +2,10 @@ import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
 import { AUTHORITATIVE_PLANTS } from "../data/plant-catalog";
+import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 
 const requestSchema = z.object({
+  accountId: z.string().max(128),
   countryAr: z.enum(["الأردن", "فلسطين", "مصر", "السعودية", "قطر"]),
   region: z.string().trim().min(1).max(100),
   imageDataUrl: z.string()
@@ -113,6 +115,18 @@ router.post("/plant-advisor/analyze-soil", async (req, res): Promise<void> => {
     res.status(429).json({ error: "RATE_LIMITED" });
     return;
   }
+  const accountKey = accountKeyFrom(parsed.data.accountId);
+  if (!accountKey) {
+    res.status(401).json({ error: "ACCOUNT_REQUIRED" });
+    return;
+  }
+  if (!(await hasActiveSubscription(accountKey))) {
+    const usage = await consumeFreeUse(accountKey, "plantAnalysis");
+    if (!usage.allowed) {
+      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "plant", used: usage.used, limit: usage.limit });
+      return;
+    }
+  }
   const userContext = JSON.stringify({ countryAr, region, availablePlants: candidates });
   const systemPrompt = [
     "أنت مستشار نباتات ومشاتل حذر. أجب بالعربية فقط وبالاعتماد على صورة التربة والموقع وقائمة الأصناف المزودة.",
@@ -183,6 +197,7 @@ router.post("/plant-advisor/analyze-soil", async (req, res): Promise<void> => {
 });
 
 const plantHealthRequestSchema = z.object({
+  accountId: z.string().max(128),
   plantName: z.string().trim().min(1).max(200),
   ageYears: z.number().min(0).max(200),
   currentLiters: z.number().min(1).max(10000),
@@ -206,6 +221,15 @@ router.post("/plant-advisor/analyze-plant", async (req, res): Promise<void> => {
   if (isRateLimited(ip) || activeAnalyses >= MAX_CONCURRENT_ANALYSES) { res.status(429).json({ error: "RATE_LIMITED" }); return; }
   const parsed = plantHealthRequestSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "INVALID_REQUEST" }); return; }
+  const accountKey = accountKeyFrom(parsed.data.accountId);
+  if (!accountKey) { res.status(401).json({ error: "ACCOUNT_REQUIRED" }); return; }
+  if (!(await hasActiveSubscription(accountKey))) {
+    const usage = await consumeFreeUse(accountKey, "plantAnalysis");
+    if (!usage.allowed) {
+      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "plant", used: usage.used, limit: usage.limit });
+      return;
+    }
+  }
   activeAnalyses += 1;
   try {
     const completion = await new OpenAI({ apiKey, baseURL: process.env.PLANT_ADVISOR_BASE_URL || undefined, timeout: 45_000, maxRetries: 1 }).chat.completions.create({

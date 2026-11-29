@@ -15,6 +15,13 @@
       "when": 1794471428772,
       "tag": "0001_rich_taskmaster",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795937842584,
+      "tag": "0002_pink_doorman",
+      "breakpoints": true
     }
   ]
 }

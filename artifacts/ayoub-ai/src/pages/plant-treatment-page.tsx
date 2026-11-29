@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Camera, ImagePlus, LoaderCircle, RotateCcw, Sprout, X } from 'lucide-react';
+import { useLocation } from 'wouter';
+import { getCurrentAccount } from '@/lib/user-account';
+import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
+import SubscriptionPaywall from '@/components/subscription-paywall';
 
 export default function PlantTreatmentPage({ lang = 'ar' }: { lang?: 'ar' | 'en' }) {
   const isArabic = lang === 'ar';
+  const account = getCurrentAccount();
+  const [, setLocation] = useLocation();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -11,6 +17,15 @@ export default function PlantTreatmentPage({ lang = 'ar' }: { lang?: 'ar' | 'en'
   const [cameraError, setCameraError] = useState('');
   const [analysis, setAnalysis] = useState<{ summaryAr: string; observationsAr: string[]; stressLevel: string; wateringAdviceAr: string; caveatAr: string } | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [entitlement, setEntitlement] = useState<AiEntitlementStatus | null>(null);
+  const [paywallOpen, setPaywallOpen] = useState(false);
+
+  useEffect(() => {
+    if (!account) return;
+    const controller = new AbortController();
+    fetchAiEntitlements(account.id, controller.signal).then(setEntitlement).catch(() => undefined);
+    return () => controller.abort();
+  }, [account?.id]);
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -99,12 +114,13 @@ export default function PlantTreatmentPage({ lang = 'ar' }: { lang?: 'ar' | 'en'
         <input ref={fileRef} className="plant-treatment-file-input" type="file" accept="image/*" capture="environment" onChange={choosePhoto} aria-label={isArabic ? 'اختر صورة للنبتة' : 'Choose a plant photo'} />
       </div>
 
-      {photo && <div className="plant-treatment-ai-actions"><button type="button" className="btn plant-treatment-primary" disabled={analyzing} onClick={async () => { setAnalyzing(true); setCameraError(''); try { const response = await fetch('/api/plant-advisor/analyze-plant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plantName: 'نبات غير محدد', ageYears: 1, currentLiters: 10, imageDataUrl: photo }) }); const data = await response.json() as { summaryAr?: string; observationsAr?: string[]; stressLevel?: string; wateringAdviceAr?: string; caveatAr?: string; error?: string }; if (!response.ok || !data.summaryAr) throw new Error(data.error || 'AI_REQUEST_FAILED'); setAnalysis({ summaryAr: data.summaryAr, observationsAr: data.observationsAr || [], stressLevel: data.stressLevel || 'غير واضح', wateringAdviceAr: data.wateringAdviceAr || '', caveatAr: data.caveatAr || '' }); } catch (error) { setCameraError(error instanceof Error && error.message === 'AI_NOT_CONFIGURED' ? 'تحليل AI غير مفعّل على الخادم بعد.' : 'تعذر تحليل الصورة الآن. جرّب صورة أوضح.'); } finally { setAnalyzing(false); } }}>{analyzing ? <LoaderCircle size={15} className="animate-spin" /> : <Sprout size={15} />}{analyzing ? 'جارٍ التحليل…' : 'حلّل النبتة بالـAI'}</button></div>}
+      {photo && <div className="plant-treatment-ai-actions"><button type="button" className="btn plant-treatment-primary" disabled={analyzing} onClick={async () => { if (!account) { setLocation('/sign-in?next=/plant-treatment'); return; } if (entitlement && !entitlement.subscription.active && entitlement.usage.plantAnalysis.remaining === 0) { setPaywallOpen(true); return; } setAnalyzing(true); setCameraError(''); try { const response = await fetch('/api/plant-advisor/analyze-plant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId: account.id, plantName: 'نبات غير محدد', ageYears: 1, currentLiters: 10, imageDataUrl: photo }) }); const data = await response.json() as { summaryAr?: string; observationsAr?: string[]; stressLevel?: string; wateringAdviceAr?: string; caveatAr?: string; error?: string }; if (response.status === 402) { setPaywallOpen(true); void fetchAiEntitlements(account.id).then(setEntitlement).catch(() => undefined); return; } if (!response.ok || !data.summaryAr) throw new Error(data.error || 'AI_REQUEST_FAILED'); setAnalysis({ summaryAr: data.summaryAr, observationsAr: data.observationsAr || [], stressLevel: data.stressLevel || 'غير واضح', wateringAdviceAr: data.wateringAdviceAr || '', caveatAr: data.caveatAr || '' }); void fetchAiEntitlements(account.id).then(setEntitlement).catch(() => undefined); } catch (error) { setCameraError(error instanceof Error && error.message === 'AI_NOT_CONFIGURED' ? 'تحليل AI غير مفعّل على الخادم بعد.' : 'تعذر تحليل الصورة الآن. جرّب صورة أوضح.'); } finally { setAnalyzing(false); } }}>{analyzing ? <LoaderCircle size={15} className="animate-spin" /> : <Sprout size={15} />}{analyzing ? 'جارٍ التحليل…' : 'حلّل النبتة بالـAI'}</button></div>}
       {analysis && <section className="plant-treatment-result" aria-live="polite"><strong>نتيجة التحليل الزراعي: {analysis.stressLevel}</strong><p>{analysis.summaryAr}</p>{analysis.observationsAr.length > 0 && <ul>{analysis.observationsAr.map((observation) => <li key={observation}>{observation}</li>)}</ul>}<p><b>إرشاد الري:</b> {analysis.wateringAdviceAr}</p><small>{analysis.caveatAr}</small></section>}
       {photo && <button type="button" className="plant-treatment-retake" onClick={() => { setPhoto(null); setAnalysis(null); }}><RotateCcw size={14} />{isArabic ? 'إزالة الصورة والبدء من جديد' : 'Remove photo and start again'}</button>}
       <p className="plant-treatment-privacy">{isArabic ? 'ترسل الصورة إلى خادم التحليل الزراعي فقط عند الضغط على زر التحليل، ولا يظهر تشخيص قطعي من صورة واحدة.' : 'The image is sent to the agricultural analysis server only after you press analyze. One image cannot provide a definitive diagnosis.'}</p>
     </section>
 
     <section className="plant-treatment-next"><span className="plant-treatment-next-icon"><Sprout size={18} /></span><div><strong>{isArabic ? 'مساعد زراعي فقط' : 'Agriculture-only assistant'}</strong><p>{isArabic ? 'يمكنك استخدام التحليل هنا، أو فتح المحادثة العامة للأسئلة عن النبات والتربة والري واللاندسكيب.' : 'Use the analysis here, or open the public chat for plant, soil, irrigation and landscape questions.'}</p></div></section>
+    <SubscriptionPaywall open={paywallOpen} onClose={() => setPaywallOpen(false)} lang={lang} feature="plant" />
   </main>;
 }

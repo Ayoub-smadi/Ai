@@ -11,6 +11,9 @@ import type {
   LandscapeAiPlant,
 } from './landscape-plan';
 import { readUserData, saveUserData } from '@/lib/user-account';
+import { getCurrentAccount } from '@/lib/user-account';
+import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
+import SubscriptionPaywall from '@/components/subscription-paywall';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type AiOperation =
@@ -47,6 +50,7 @@ function errorText(value: unknown): string {
 }
 
 export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange, onTextNotesChange, onCustomStampsChange, availablePlants = [], onAddPlant }: Props) {
+  const account = getCurrentAccount();
   const [configured, setConfigured] = useState(false);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState(false);
@@ -54,17 +58,22 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState('');
+  const [entitlement, setEntitlement] = useState<AiEntitlementStatus | null>(null);
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const messageListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/landscape-ai/status', { signal: controller.signal })
-      .then(async (response) => {
+    Promise.all([
+      fetch('/api/landscape-ai/status', { signal: controller.signal }).then(async (response) => {
         if (!response.ok) throw new Error('AI_STATUS_UNAVAILABLE');
         return response.json() as Promise<{ configured?: boolean }>;
-      })
-      .then((data) => {
-        setConfigured(data.configured === true);
+      }),
+      account ? fetchAiEntitlements(account.id, controller.signal) : Promise.reject(new Error('ACCOUNT_REQUIRED')),
+    ])
+      .then(([aiStatus, aiEntitlement]) => {
+        setConfigured(aiStatus.configured === true);
+        setEntitlement(aiEntitlement);
         setStatusError(false);
       })
       .catch((error: unknown) => {
@@ -74,7 +83,7 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
       })
       .finally(() => setStatusLoading(false));
     return () => controller.abort();
-  }, []);
+  }, [account?.id]);
 
   useEffect(() => {
     const list = messageListRef.current;
@@ -196,6 +205,8 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
     event.preventDefault();
     const message = draft.trim();
     if (!configured || !message || busy) return;
+    if (!account) { setRequestError('سجّل الدخول برقم الهاتف قبل استخدام AI.'); return; }
+    if (entitlement && !entitlement.subscription.active) { setPaywallOpen(true); return; }
     setDraft('');
     setRequestError('');
     setMessages((current) => [...current, { role: 'user', content: message }]);
@@ -205,6 +216,7 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          accountId: account.id,
           message,
           history: messages.slice(-8).map((entry) => ({ ...entry, content: entry.content.slice(0, 1200) })),
           plan: {
@@ -227,6 +239,12 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
         }),
       });
       const data: unknown = await response.json().catch(() => null);
+      if (response.status === 402) {
+        setMessages((current) => current.slice(0, -1));
+        setPaywallOpen(true);
+        void fetchAiEntitlements(account.id).then(setEntitlement).catch(() => undefined);
+        return;
+      }
       if (!response.ok) {
         if (response.status === 503 && data && typeof data === 'object' && 'error' in data && data.error === 'AI_NOT_CONFIGURED') {
           setConfigured(false);
@@ -269,5 +287,6 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
         <button type="submit" disabled={!configured || busy || !draft.trim()} aria-label="إرسال الطلب إلى AI">{busy ? <LoaderCircle size={16} className="landscape-ai-spinner" /> : <Send size={16} />}إرسال إلى AI</button>
       </form>
     </div>
+    <SubscriptionPaywall open={paywallOpen} onClose={() => setPaywallOpen(false)} lang="ar" feature="landscape" />
   </section>;
 }

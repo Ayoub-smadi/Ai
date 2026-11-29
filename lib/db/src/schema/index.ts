@@ -19,3 +19,4 @@
 
 export * from "./ayoub";
 export * from "./client-storage";
+export * from "./ai-entitlements";
