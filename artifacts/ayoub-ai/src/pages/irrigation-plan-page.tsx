@@ -1,60 +1,159 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Bell, BellRing, CalendarDays, Check, Droplets, Leaf, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { Droplets, Leaf, Sparkles, Upload, X } from 'lucide-react';
 import { getCurrentAccount } from '@/lib/user-account';
 import { useLocation } from 'wouter';
-import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
-import SubscriptionPaywall from '@/components/subscription-paywall';
 import './irrigation-plan-page.css';
 
-type Soil = 'clay' | 'loam' | 'sandy' | 'unknown';
-type Entry = { id: string; name: string; count: number; age: string; soil: Soil; waterLitres: number; days: number; next: string; photo?: string; soilPhoto?: string };
-type SavedPlan = { entries: Entry[]; reminders: boolean; updated: string };
-const STORAGE_PREFIX = 'qadri-smart-irrigation-v2:';
-const cropOptions = ['زيتون','ليمون','برتقال','رمان','عنب','تين','ورد','طماطم','نعناع','أخرى'];
-const enCropOptions = ['Olive','Lemon','Orange','Pomegranate','Grape','Fig','Rose','Tomato','Mint','Other'];
-const soilLabels: Record<Soil,string> = { clay:'طينية',loam:'لومية / متوسطة',sandy:'رملية',unknown:'غير معروف' };
-const ageLabels = ['شتلة جديدة','نمو صغير','شجرة ناضجة'];
-const waterEstimate = (soil: Soil, age: number, name: string) => {
-  const tree = /زيتون|ليمون|برتقال|رمان|عنب|تين|olive|lemon|orange|pomegranate|grape|fig/i.test(name);
-  const base = tree ? [2,8,22][age] : [0.3,1,2.5][age];
-  return Math.round(base * (soil === 'sandy' ? 1.2 : soil === 'clay' ? 0.82 : 1) * 10) / 10;
-};
-function imageData(file?: File) {
-  return new Promise<string>((resolve,reject)=>{ if (!file) return reject(new Error('اختر صورة أولاً')); if (!file.type.startsWith('image/')) return reject(new Error('الملف يجب أن يكون صورة')); if (file.size>5*1024*1024) return reject(new Error('حجم الصورة يجب ألا يتجاوز 5 ميغابايت')); const r=new FileReader(); r.onload=()=>resolve(String(r.result)); r.onerror=()=>reject(new Error('تعذر قراءة الصورة')); r.readAsDataURL(file); });
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const growthStages = ['شتلة جديدة', 'نمو صغير', 'شجرة ناضجة'];
+type ImageKind = 'soil' | 'plant';
+type Citation = { title: string; url: string };
+type IrrigationResult = { summaryAr: string; recommendationsAr: string[]; citations: Citation[] };
+const allowedSources = new Set([
+  'https://www.fao.org/4/t7202e/t7202e06.htm',
+  'https://openknowledge.fao.org/bitstreams/e7d053e8-9c16-4ceb-80d5-990865b794c6/download',
+  'https://extension.umn.edu/natural-resources/conservation/agricultural-soil-and-water/basics-of-irrigation-scheduling',
+  'https://www.nrcs.usda.gov/sites/default/files/2022-11/texture-by-feel.pdf',
+]);
+function readImage(file: File): Promise<string> {
+  if (!file.type.match(/^image\/(jpeg|png|webp)$/)) return Promise.reject(new Error('استخدم صورة بصيغة JPG أو PNG أو WebP.'));
+  if (file.size > MAX_IMAGE_BYTES) return Promise.reject(new Error('يجب ألا يتجاوز حجم الصورة 5 ميغابايت.'));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('تعذرت قراءة الصورة.'));
+    reader.readAsDataURL(file);
+  });
 }
-function dateAfter(days:number){const d=new Date();d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
-function readPlan(key:string):SavedPlan|null{try{const v=JSON.parse(localStorage.getItem(key)||'null');return v&&Array.isArray(v.entries)?v:null}catch{return null}}
-export default function IrrigationPlanPage(){
- const account=getCurrentAccount(); const [,setLocation]=useLocation(); const key=STORAGE_PREFIX+(account?.id||''); const [plan,setPlan]=useState<SavedPlan|null>(null); const [name,setName]=useState(cropOptions[0]); const [custom,setCustom]=useState(''); const [count,setCount]=useState(1); const [age,setAge]=useState(1); const [soil,setSoil]=useState<Soil>('loam'); const [photo,setPhoto]=useState(''); const [soilPhoto,setSoilPhoto]=useState(''); const [busy,setBusy]=useState(false); const [notice,setNotice]=useState(''); const [aiNote,setAiNote]=useState(''); const [entitlement,setEntitlement]=useState<AiEntitlementStatus|null>(null); const [paywallOpen,setPaywallOpen]=useState(false);
- useEffect(()=>{setPlan(readPlan(key));},[key]);
- useEffect(()=>{if(!account)return;const controller=new AbortController();fetchAiEntitlements(account.id,controller.signal).then(setEntitlement).catch(()=>undefined);return()=>controller.abort()},[account?.id]);
- const totalPlants=useMemo(()=>plan?.entries.reduce((n,e)=>n+e.count,0)||0,[plan]);
- const persist=(value:SavedPlan)=>{try{localStorage.setItem(key,JSON.stringify(value));setPlan(value)}catch{setNotice('تعذر الحفظ محليًا؛ قلّل حجم الصور أو أزلها ثم حاول مجددًا.')}};
- const upload=(kind:'plant'|'soil')=>(event:ChangeEvent<HTMLInputElement>)=>{void imageData(event.target.files?.[0]).then(data=>kind==='plant'?setPhoto(data):setSoilPhoto(data)).catch(e=>setNotice(e instanceof Error?e.message:'تعذر تحميل الصورة.'));event.target.value=''};
- const addPlant=(event:FormEvent)=>{event.preventDefault();const plantName=name==='أخرى'?(custom.trim()||'نبات جديد'):name;const ageIx=Number(age);const litres=waterEstimate(soil,ageIx,plantName);const days=soil==='sandy'?2:soil==='clay'?5:3;const item:Entry={id:crypto.randomUUID(),name:plantName,count:Math.max(1,Math.min(999,Number(count)||1)),age:ageLabels[ageIx],soil,waterLitres:litres,days,next:dateAfter(days),photo:photo||undefined,soilPhoto:soilPhoto||undefined};const value={entries:[...(plan?.entries||[]),item],reminders:plan?.reminders||false,updated:new Date().toISOString()};persist(value);setPhoto('');setSoilPhoto('');setCustom('');setNotice('أضيف النبات للخطة. الكمية تقديرية لكل نبتة؛ افحص رطوبة التربة قبل السقاية.');setAiNote('');};
- const buildAI=async()=>{
-  if(!plan?.entries.length)return;
-  if(!account){setLocation('/sign-in?next=/irrigation-plan');return}
-  if(entitlement&&!entitlement.subscription.active){setPaywallOpen(true);return}
-  setBusy(true);setAiNote('');
-  try{
-   const message=`راجع خطة ري زراعية تقديرية في الأردن. اذكر ملاحظات عامة فقط دون ادعاء تشخيص الصورة. النباتات: ${plan.entries.map(e=>`${e.name}, عدد ${e.count}, عمر ${e.age}, تربة ${soilLabels[e.soil]}, مقترح ${e.waterLitres} لتر للنبتة كل ${e.days} أيام`).join('؛ ')}. أعطِ تعديلات حذرة مع التنبيه للحرارة والمطر وقياس رطوبة التربة.`;
-   const res=await fetch('/api/agriculture-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accountId:account.id,message,context:'irrigation-plan'})});
-   const data=await res.json().catch(()=>null) as {reply?:string;error?:string}|null;
-   if(res.status===402){setPaywallOpen(true);void fetchAiEntitlements(account.id).then(setEntitlement).catch(()=>undefined);return}
-   if(!res.ok||typeof data?.reply!=='string'||!data.reply.trim())throw new Error(data?.error||'AI_REQUEST_FAILED');
-   setAiNote(data.reply.trim());
-  }catch{setAiNote('تعذر تنفيذ مراجعة AI الآن. بقيت خطتك اليدوية محفوظة؛ راعِ المطر والحرارة وافحص رطوبة التربة قبل الري.')}
-  finally{setBusy(false)}
- };
- const toggleReminders=async()=>{if(!plan)return;if(!plan.reminders&&'Notification'in window&&Notification.permission==='default'){const permission=await Notification.requestPermission();if(permission!=='granted'){setNotice('لم يتم تفعيل إشعارات المتصفح. سيبقى الجدول ظاهرًا هنا.');return}}const next={...plan,reminders:!plan.reminders,updated:new Date().toISOString()};persist(next);setNotice(next.reminders?'تم تفعيل تنبيهات المتصفح أثناء فتح الموقع.':'أوقفت التنبيهات.');};
- useEffect(()=>{if(!plan?.reminders||!('Notification'in window)||Notification.permission!=='granted')return;const check=()=>{const today=dateAfter(0);for(const e of plan.entries){const marker=`qadri-irrigation-notified:${e.id}:${today}`;if(e.next<=today&&!localStorage.getItem(marker)){new Notification(`موعد فحص الري: ${e.name}`,{body:`تحقق من رطوبة التربة قبل إضافة الماء. الكمية التقديرية: ${e.waterLitres} لتر/نبتة.`});localStorage.setItem(marker,'1')}}};check();const id=window.setInterval(check,60_000);return()=>window.clearInterval(id)},[plan]);
- const remove=(id:string)=>{if(!plan)return;persist({...plan,entries:plan.entries.filter(e=>e.id!==id),updated:new Date().toISOString()})};
- const ar=true;
- return <main className="irrigation-new" dir={ar?'rtl':'ltr'}><section className="irrigation-hero"><div className="irrigation-hero-copy"><span className="irrigation-kicker"><Sparkles size={15}/> خطة زراعية شخصية</span><h1>خطة ري <span>أذكى لنباتاتك</span></h1><p>سجّل كل شجرة أو نبتة، وخصّص التربة والعمر والصور لتكوين جدول مبدئي قابل للتعديل.</p><div className="irrigation-proof"><span><Droplets size={15}/> كمية لكل نبتة</span><span><CalendarDays size={15}/> مواعيد متابعة</span><span><Bell size={15}/> تذكير اختياري</span></div></div><div className="irrigation-watermark"><img src="/watering-can.png" alt="إبريق ري"/><small>GROW WITH CARE</small></div></section>
- <div className="irrigation-layout"><form className="irrigation-builder" onSubmit={addPlant}><div className="irrigation-section-title"><span>01</span><div><h2>أضف نباتًا إلى خطتك</h2><p>أدخل معلومات كل نوع على حدة لتظهر احتياجاته بوضوح.</p></div></div><div className="irrigation-form-grid"><label>نوع النبات<select value={name} onChange={e=>setName(e.target.value)}>{cropOptions.map((v,i)=><option key={v} value={v}>{v} · {enCropOptions[i]}</option>)}</select></label>{name==='أخرى'&&<label>اسم النبات<input value={custom} onChange={e=>setCustom(e.target.value)} placeholder="مثال: ريحان"/></label>}<label>عدد النباتات<input type="number" min="1" max="999" value={count} onChange={e=>setCount(+e.target.value)}/></label><label>عمر / مرحلة النمو<select value={age} onChange={e=>setAge(Number(e.target.value))}>{ageLabels.map((v,i)=><option value={i} key={v}>{v}</option>)}</select></label><label>نوع التربة<select value={soil} onChange={e=>setSoil(e.target.value as Soil)}>{Object.entries(soilLabels).map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></label></div><div className="irrigation-uploads"><label className="irrigation-upload">{photo?<img src={photo} alt="صورة النبات"/>:<span className="irrigation-upload-icon"><Upload size={20}/></span>}<strong>صورة النبات</strong><small>اختياري · JPG أو PNG · حتى 5MB</small><input type="file" accept="image/*" onChange={upload('plant')}/>{photo&&<button type="button" onClick={e=>{e.preventDefault();setPhoto('')}} aria-label="حذف صورة النبات"><X size={14}/></button>}</label><label className="irrigation-upload">{soilPhoto?<img src={soilPhoto} alt="صورة التربة"/>:<span className="irrigation-upload-icon"><Upload size={20}/></span>}<strong>صورة التربة</strong><small>اختياري · تساعدك في توثيق الحالة</small><input type="file" accept="image/*" onChange={upload('soil')}/>{soilPhoto&&<button type="button" onClick={e=>{e.preventDefault();setSoilPhoto('')}} aria-label="حذف صورة التربة"><X size={14}/></button>}</label></div><button className="irrigation-add" type="submit"><Plus size={17}/> أضف إلى الخطة</button></form>
- <aside className="irrigation-side"><div className="irrigation-side-icon"><img src="/sprinklers.png" alt="رشاش ري"/></div><h3>كيف نحسب الكمية؟</h3><p>نستخدم تقديرًا أوليًا يتأثر بنوع النبات ومرحلة نموه ونوع التربة. الاحتياج الفعلي يتغير حسب الطقس والصرف وحجم النبات.</p><div className="irrigation-caveat">لا تسقِ لمجرد حلول الموعد. افحص رطوبة التربة أولًا، وخفّض الري بعد المطر أو في الجو البارد.</div></aside></div>
- {notice&&<div className="irrigation-notice" role="status">{notice}</div>}
- <section className="irrigation-results"><header><div><span className="irrigation-kicker">ملخص الخطة</span><h2>جدول نباتاتك <b>{totalPlants}</b></h2></div><button className={`irrigation-reminder ${plan?.reminders?'on':''}`} disabled={!plan?.entries.length} onClick={()=>void toggleReminders()}>{plan?.reminders?<BellRing size={16}/>:<Bell size={16}/>} {plan?.reminders?'التذكيرات مفعّلة':'فعّل التذكيرات'}</button></header>{(!plan?.entries.length)?<div className="irrigation-empty"><Leaf size={26}/><strong>ابدأ بإضافة أول نبتة</strong><span>ستظهر هنا كمية الماء التقديرية والموعد المقترح لكل نبتة.</span></div>:<div className="irrigation-cards">{plan.entries.map(e=><article className="irrigation-entry" key={e.id}><div className="irrigation-entry-photo">{e.photo?<img src={e.photo} alt={e.name}/>:<Leaf size={22}/>}</div><div className="irrigation-entry-main"><div className="irrigation-entry-title"><div><h3>{e.name}</h3><span>{e.count} نبتة · {e.age} · تربة {soilLabels[e.soil]}</span></div><button type="button" onClick={()=>remove(e.id)} aria-label={`حذف ${e.name}`}><Trash2 size={16}/></button></div><div className="irrigation-metrics"><div><strong>{e.waterLitres} <small>لتر</small></strong><span>لكل نبتة / مرة</span></div><div><strong>كل {e.days} أيام</strong><span>مقترح للفحص</span></div><div><strong>{e.next}</strong><span>موعد الفحص التالي</span></div></div>{e.soilPhoto&&<a className="irrigation-soil-thumb" href={e.soilPhoto} target="_blank" rel="noreferrer">عرض صورة التربة</a>}<p className="irrigation-total"><Check size={14}/> إجمالي تقديري لهذه السقاية: {(e.waterLitres*e.count).toFixed(1)} لتر، عند الحاجة فقط.</p></div></article>)}</div>}
- <div className="irrigation-ai"><div><span className="irrigation-kicker"><Sparkles size={14}/> مساعدة زراعية ذكية</span><p>راجع الخطة بالـAI ضمن الاشتراك المدفوع. إنشاء الخطة يدويًا متاح مجانًا؛ ولا تُستخدم الصور للتشخيص في هذه المعاينة.</p></div><button onClick={()=>void buildAI()} disabled={busy||!plan?.entries.length}>{busy?'جارٍ المراجعة…':'راجع خطتي بالذكاء الاصطناعي'}</button></div>{aiNote&&<div className="irrigation-ai-note" role="status">{aiNote}</div>}<p className="irrigation-reminder-note">التذكيرات تستخدم إشعارات المتصفح فقط أثناء فتح الموقع أو حسب دعم المتصفح؛ لا ترسل رسائل ولا تضمن تنبيهًا في الخلفية.</p><SubscriptionPaywall open={paywallOpen} onClose={()=>setPaywallOpen(false)} lang="ar" feature="irrigation" /></section></main>
+function isValidResult(value: unknown): value is IrrigationResult {
+  if (!value || typeof value !== 'object') return false;
+  const result = value as Partial<IrrigationResult>;
+  return typeof result.summaryAr === 'string'
+    && result.summaryAr.trim().length > 8
+    && Array.isArray(result.recommendationsAr)
+    && result.recommendationsAr.length > 0
+    && result.recommendationsAr.every((item) => typeof item === 'string' && item.trim())
+    && Array.isArray(result.citations)
+    && result.citations.length > 0
+    && result.citations.every((citation) => citation && typeof citation.title === 'string' && typeof citation.url === 'string' && allowedSources.has(citation.url));
+}
+export default function IrrigationPlanPage() {
+  const account = getCurrentAccount();
+  const [, setLocation] = useLocation();
+  const [plant, setPlant] = useState('');
+  const [region, setRegion] = useState('');
+  const [stage, setStage] = useState(growthStages[1]);
+  const [soilImage, setSoilImage] = useState('');
+  const [soilFileName, setSoilFileName] = useState('');
+  const [plantImage, setPlantImage] = useState('');
+  const [plantFileName, setPlantFileName] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<IrrigationResult | null>(null);
+  const [imageError, setImageError] = useState('');
+
+  const changeImage = (kind: ImageKind) => (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    void readImage(file).then((image) => {
+      if (kind === 'soil') {
+        setSoilImage(image);
+        setSoilFileName(file.name);
+      } else {
+        setPlantImage(image);
+        setPlantFileName(file.name);
+      }
+      setImageError('');
+      setResult(null);
+      setError('');
+    }).catch((reason: unknown) => setImageError(reason instanceof Error ? reason.message : 'تعذر تحميل الصورة.'));
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setResult(null);
+    if (!plant.trim() || !soilImage) { setError('أدخل نوع النبات وارفع صورة التربة أولاً.'); return; }
+    if (!account) { setLocation('/sign-in?next=/irrigation-plan'); return; }
+    setBusy(true);
+    try {
+      const response = await fetch('/api/agriculture-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          accountId: account.id,
+          context: 'irrigation-plan',
+          message: `حلل خطة الري للنبات: ${plant.trim()}; المنطقة: ${region.trim() || 'غير محددة'}; مرحلة النمو: ${stage}`,
+          soilImageDataUrl: soilImage,
+          ...(plantImage ? { plantImageDataUrl: plantImage } : {}),
+        }),
+      });
+      const payload = await response.json().catch(() => null) as { error?: string; result?: unknown } | null;
+      if (!response.ok) throw new Error(payload?.error || 'AI_UNAVAILABLE');
+      if (!isValidResult(payload?.result)) throw new Error('INVALID_AI_RESPONSE');
+      setResult(payload.result);
+    } catch (reason) {
+      const code = reason instanceof Error ? reason.message : '';
+      setError(code === 'SUBSCRIPTION_REQUIRED' || code === '402'
+        ? 'تحليل AI لخطة الري غير متاح قبل تفعيل الاشتراك.'
+        : code === 'AI_NOT_CONFIGURED' || code === 'AI_VISION_UNAVAILABLE'
+          ? 'تحليل الصور غير متاح حاليًا في تكامل AI المرتبط. لن نعرض خطة تخمينية.'
+          : 'تعذر الحصول على تحليل زراعي موثّق الآن. لم يتم إنشاء خطة أو جدول ري.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <main className="irrigation-new" dir="rtl">
+    <section className="irrigation-hero">
+      <div className="irrigation-hero-copy">
+        <span className="irrigation-kicker"><Sparkles size={15}/> تحليل زراعي موثّق</span>
+        <h1>خطة ري <span>مبنية على AI</span></h1>
+        <p>أدخل بيانات النبات وارفع صورة التربة. لا ننشئ تقديرات أو جداول محلية؛ تظهر النتيجة فقط عند توافر تحليل موثّق.</p>
+        <div className="irrigation-proof"><span><Droplets size={15}/> لا نتائج تخمينية</span><span><Leaf size={15}/> مراجع زراعية</span></div>
+      </div>
+      <div className="irrigation-watermark"><img src="/watering-can.png" alt="إبريق ري"/></div>
+    </section>
+    <div className="irrigation-layout">
+      <form className="irrigation-builder" onSubmit={submit}>
+        <div className="irrigation-section-title"><span>01</span><div><h2>بيانات التحليل</h2><p>المعلومات تساعد AI على وضع السياق فقط.</p></div></div>
+        <div className="irrigation-form-grid">
+          <label>نوع النبات<input value={plant} onChange={(e) => { setPlant(e.target.value); setResult(null); }} placeholder="اكتب نوع النبات" required /></label>
+          <label>المنطقة<input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="اختياري" /></label>
+          <label>مرحلة النمو<select value={stage} onChange={(e) => { setStage(e.target.value); setResult(null); }}>{growthStages.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        </div>
+        <div className="irrigation-uploads">
+          <label className="irrigation-upload">
+            {soilImage ? <img src={soilImage} alt="صورة التربة المختارة"/> : <span className="irrigation-upload-icon"><Upload size={20}/></span>}
+            <strong>صورة التربة</strong><small>{soilFileName || 'مطلوبة للتحليل · JPG أو PNG أو WebP · حتى 5MB'}</small>
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={changeImage('soil')}/>
+            {soilImage && <button type="button" aria-label="حذف صورة التربة" onClick={(event) => { event.preventDefault(); setSoilImage(''); setSoilFileName(''); setResult(null); }}><X size={14}/></button>}
+          </label>
+          <label className="irrigation-upload">
+            {plantImage ? <img src={plantImage} alt="صورة النبتة المختارة"/> : <span className="irrigation-upload-icon"><Upload size={20}/></span>}
+            <strong>صورة النبتة</strong><small>{plantFileName || 'اختيارية · تساعد AI على فهم حالة النبات'}</small>
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={changeImage('plant')}/>
+            {plantImage && <button type="button" aria-label="حذف صورة النبتة" onClick={(event) => { event.preventDefault(); setPlantImage(''); setPlantFileName(''); setResult(null); }}><X size={14}/></button>}
+          </label>
+        </div>
+        {imageError && <p className="irrigation-error" role="alert">{imageError}</p>}
+        <button className="irrigation-add" type="submit" disabled={busy}>{busy ? 'جارٍ طلب التحليل…' : 'حلّل عبر AI'}</button>
+      </form>
+      <aside className="irrigation-side">
+        <div className="irrigation-side-icon"><img src="/drop.png" alt="قطرة ماء"/></div>
+        <h3>كيف نحسب الكمية؟</h3>
+        <p>يعتمد تحديد الري على بيانات النبات والطقس والماء والتربة؛ لا تُعرض كمية أو مواعيد إلا إذا دعمها تحليل AI بمصدر موثوق.</p>
+        <div className="irrigation-caveat">الصورة وحدها لا تحدد حموضة التربة أو ملوحتها أو خصوبتها. وتقييم القوام بطريقة USDA يتطلب التعامل باللمس مع عينة التربة.</div>
+      </aside>
+    </div>
+    {error && <div className="irrigation-error" role="alert">{error}</div>}
+    <section className="irrigation-results">
+      <header><div><span className="irrigation-kicker">النتيجة</span><h2>تحليل خطة الري</h2></div></header>
+      {!result ? <div className="irrigation-empty"><Leaf size={26}/><strong>لا توجد خطة ري معروضة</strong><span>لن تظهر نتيجة قبل توفر استجابة AI صالحة ومسنَدة بالمراجع.</span></div> : <>
+        <div className="irrigation-ai-note"><strong>{result.summaryAr}</strong><ul>{result.recommendationsAr.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
+        <h3>المصادر</h3><ul className="irrigation-citations">{result.citations.map((citation) => <li key={citation.url}><a href={citation.url} target="_blank" rel="noreferrer">{citation.title}</a></li>)}</ul>
+      </>}
+    </section>
+  </main>;
 }
