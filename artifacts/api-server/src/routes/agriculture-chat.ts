@@ -16,6 +16,16 @@ const requestSchema = z.object({
     .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
   plantImageDataUrl: z.string().min(100).max(5_000_000)
     .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
+  irrigationPlants: z.array(z.object({
+    id: z.string().trim().min(1).max(128),
+    plantName: z.string().trim().min(1).max(160),
+    region: z.string().trim().max(160),
+    stage: z.string().trim().min(1).max(160),
+    soilImageDataUrl: z.string().min(100).max(5_000_000)
+      .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
+    plantImageDataUrl: z.string().min(100).max(5_000_000)
+      .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
+  }).strict()).min(1).max(6).optional(),
 }).strict();
 const responseSchema = z.object({ reply: z.string().min(1).max(4000) });
 const irrigationSources = [
@@ -26,8 +36,13 @@ const irrigationSources = [
 ] as const;
 const irrigationResultSchema = z.object({
   summaryAr: z.string().trim().min(8).max(900),
-  recommendationsAr: z.array(z.string().trim().min(3).max(500)).min(1).max(8),
-  citations: z.array(z.object({ title: z.string().trim().min(2).max(200), url: z.string().url() }).strict()).min(1).max(4),
+  plants: z.array(z.object({
+    id: z.string().trim().min(1).max(128),
+    litersPerPlant: z.number().finite().positive().max(5000),
+    intervalDays: z.number().int().min(1).max(90),
+    recommendationAr: z.string().trim().min(1).max(500),
+    citations: z.array(z.object({ title: z.string().trim().min(2).max(200), url: z.string().url() }).strict()).min(1).max(4),
+  }).strict()).min(1).max(6),
 }).strict();
 
 const OUT_OF_SCOPE_REPLY = "هذا السؤال خارج نطاق خدماتي. أستطيع مساعدتك فقط في الزراعة والنباتات والري والتسميد وعلاج مشاكل النباتات وتصميم الحدائق.";
@@ -62,9 +77,9 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     res.status(400).json({ error: "INVALID_REQUEST" });
     return;
   }
-  const { message, history = [], context = "chat", accountId, soilImageDataUrl, plantImageDataUrl } = parsed.data;
-  if (context === "irrigation-plan" && !soilImageDataUrl) {
-    res.status(400).json({ error: "SOIL_IMAGE_REQUIRED" });
+  const { message, history = [], context = "chat", accountId, irrigationPlants } = parsed.data;
+  if (context === "irrigation-plan" && !irrigationPlants) {
+    res.status(400).json({ error: "IRRIGATION_PLANTS_REQUIRED" });
     return;
   }
   if (isClearlyOutsideAgriculture(message)) {
@@ -110,26 +125,29 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     }
     const systemPrompt = [
       "أنت مساعد زراعي متخصص في الري. أجب بالعربية فقط وباختصار حذر.",
-      "أنشئ نتيجة ري فقط إن كانت معلومات النبات والمنطقة ومرحلة النمو وصورة التربة كافية؛ استخدم صورة النبات الاختيارية لملاحظة العلامات الظاهرة فقط. لا تخترع معدلات أو مواعيد أو كميات. إن لم تكفِ الأدلة، أعد خطأً/لا نتيجة بدلاً من خطة تخمينية.",
+      "ستتلقى قائمة نباتات مرقمة بالمعرّفات. أعد بنداً واحداً فقط لكل معرّف وبالمعرّف نفسه تماماً، ولكل نبات توصية مستقلة بماء اللترات لكل نبات وفاصل الأيام. لا تدمج النباتات ولا تحذف أو تضف معرّفات.",
+      "أنشئ نتيجة ري فقط إن كانت معلومات كل نبات ومنطقته ومرحلة نموه وصورة تربته كافية؛ استخدم صورة النبات الاختيارية لملاحظة العلامات الظاهرة فقط. لا تخترع معدلات أو مواعيد أو كميات. إن لم تكفِ الأدلة لأي نبات، لا تنتج خطة تخمينية.",
       "الصورة لا تثبت حموضة التربة أو ملوحتها أو خصوبتها. USDA texture-by-feel يتطلب عينة ملموسة واختبارًا يدويًا، ولا يمكن حسمه من صورة.",
-      "استخدم استشهادات فقط من قائمة المصادر المرفقة، ولا تخترع أسماء أو روابط. أعد JSON فقط وفق الحقول summaryAr وrecommendationsAr وcitations.",
+      "لكل نبات أرفق 1 إلى 4 استشهادات من قائمة المصادر فقط، ولا تخترع أسماء أو روابط. أعد JSON فقط بالشكل {summaryAr, plants:[{id, litersPerPlant, intervalDays, recommendationAr, citations:[{title,url}]}]}.",
       `المصادر المسموح بها حصريًا: ${JSON.stringify(irrigationSources)}`,
     ].join("\n");
     try {
       const client = new OpenAI({ apiKey, timeout: 45_000, maxRetries: 1 });
       const completion = await client.chat.completions.create({
         model: process.env.OPENAI_MODEL || "gpt-6-luna",
-        max_completion_tokens: 1400,
+        max_completion_tokens: 3200,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: [
-            { type: "text", text: message },
-            { type: "text", text: "الصورة التالية لعينة التربة؛ صف ما يظهر فقط ولا تستنتج خواصًا كيميائية." },
-            { type: "image_url", image_url: { url: soilImageDataUrl!, detail: "auto" } },
-            ...(plantImageDataUrl ? [
-              { type: "text" as const, text: "الصورة التالية للنبتة؛ استخدمها لملاحظة الأعراض المرئية فقط." },
-              { type: "image_url" as const, image_url: { url: plantImageDataUrl, detail: "auto" as const } },
-            ] : []),
+            { type: "text", text: `${message}\nبيانات النباتات المطلوب تحليلها (احتفظ بالمعرّفات كما هي): ${JSON.stringify(irrigationPlants!.map(({ id, plantName, region, stage }) => ({ id, plantName, region, stage })))}` },
+            ...irrigationPlants!.flatMap((plant) => [
+              { type: "text" as const, text: `معرّف ${plant.id}: الصورة التالية لعينة التربة الخاصة بـ${plant.plantName}؛ صف الظاهر فقط ولا تستنتج خواصًا كيميائية.` },
+              { type: "image_url" as const, image_url: { url: plant.soilImageDataUrl, detail: "auto" as const } },
+              ...(plant.plantImageDataUrl ? [
+                { type: "text" as const, text: `صورة النبتة ذات المعرّف ${plant.id}؛ لاحظ الأعراض المرئية فقط.` },
+                { type: "image_url" as const, image_url: { url: plant.plantImageDataUrl, detail: "auto" as const } },
+              ] : []),
+            ]),
           ] },
         ],
       });
@@ -139,11 +157,21 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
       try { decoded = JSON.parse(content); } catch { res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return; }
       const validated = irrigationResultSchema.safeParse(decoded);
       const sourceByUrl = new Map<string, (typeof irrigationSources)[number]>(irrigationSources.map((source) => [source.url, source]));
-      if (!validated.success || validated.data.citations.some((citation) => !sourceByUrl.has(citation.url))) {
+      const submittedIds = irrigationPlants!.map((plant) => plant.id);
+      const returnedIds = validated.success ? validated.data.plants.map((plant) => plant.id) : [];
+      if (!validated.success ||
+          new Set(submittedIds).size !== submittedIds.length ||
+          returnedIds.length !== submittedIds.length ||
+          new Set(returnedIds).size !== returnedIds.length ||
+          submittedIds.some((id) => !returnedIds.includes(id)) ||
+          validated.data.plants.some((plant) => plant.citations.some((citation) => !sourceByUrl.has(citation.url)))) {
         res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return;
       }
-      const citations = validated.data.citations.map((citation) => sourceByUrl.get(citation.url)!);
-      res.json({ result: { ...validated.data, citations } });
+      const plants = validated.data.plants.map((plant) => ({
+        ...plant,
+        citations: plant.citations.map((citation) => sourceByUrl.get(citation.url)!),
+      }));
+      res.json({ result: { summaryAr: validated.data.summaryAr, plants } });
     } catch {
       res.status(502).json({ error: "AI_REQUEST_FAILED" });
     }

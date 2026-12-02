@@ -6,7 +6,7 @@ import { shadcn } from '@clerk/themes';
 import {
   Activity, ArrowDown, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Bot, Building2, Camera, Check,
   ChevronRight, ChevronDown, CircleHelp, Code2, Download, FileText, Globe2, Languages, LayoutDashboard, LifeBuoy,
-  BrainCircuit, CalendarDays, Database, Facebook, FileArchive, FileDown, FileSpreadsheet, Image as ImageIcon, Instagram, Linkedin, Link2, LoaderCircle,
+  BrainCircuit, CalendarDays, Database, Facebook, FileArchive, FileDown, FileSpreadsheet, Image as ImageIcon, Instagram, Leaf, Linkedin, Link2, LoaderCircle,
   LogOut, Mail, Menu, MessageCircle, MessageSquareText, Mic, Package, Paperclip, Play, Plus, Phone, Receipt, Save, SaveAll, Search, Send, Settings2, ShieldCheck,
   ShoppingBag, SlidersHorizontal, Sparkles, Store, Truck, Trash2, Upload, Users, Video, Wifi, X, Youtube, ImagePlus, MapPinned, RotateCcw, TreePine, Flower2, Droplets, Mountain, Sprout, Cloud, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun, Wind, Clock3, Award
 } from 'lucide-react';
@@ -54,6 +54,8 @@ import OrderAlertControl, { activateOrderAlertsFromUserGesture } from '@/compone
 import { getQuoteRequests, saveQuoteRequests } from '@/data/quote-requests';
 import LandscapePlan, { type LandscapeAnnotation, type LandscapeCustomStamp, type LandscapeCustomTool, type LandscapeDrawing, type LandscapeGlobalShape, type LandscapeTextNote, type LandscapeQuoteItem } from '@/pages/landscape-plan';
 import { ProjectsPage, StorePage, StoreProductDetailPage } from '@/pages/public-showcase-pages';
+import IrrigationReminderMonitor from '@/components/irrigation-reminder-monitor';
+import { advancePlantAfterWatering, getActiveIrrigationPlan, IRRIGATION_PLAN_UPDATED_EVENT, setActiveIrrigationPlan, type IrrigationActivePlan } from '@/lib/irrigation-plan';
 import StoreCartPage from '@/pages/store-cart-page';
 import StoreCheckoutPage from '@/pages/store-checkout-page';
 import AboutUsPage from '@/pages/about-us-page';
@@ -139,11 +141,62 @@ function AccountGate({ children }: { children: ReactNode }) { const { account } 
 function AccountProfilePage() {
   const { account, updateProfile, signOut } = useAccount(); const [, setLocation] = useLocation();
   const [name, setName] = useState(account?.name || ''); const [phone, setPhone] = useState(account?.phone || ''); const [address, setAddress] = useState(account?.address || ''); const [notice, setNotice] = useState('');
+  const [irrigationPlan, setIrrigationPlan] = useState<IrrigationActivePlan | null>(() => getActiveIrrigationPlan());
   useEffect(() => { if (account) { setName(account.name); setPhone(account.phone); setAddress(account.address || ''); } }, [account]);
+  useEffect(() => {
+    const refresh = () => setIrrigationPlan(getActiveIrrigationPlan());
+    refresh();
+    window.addEventListener(IRRIGATION_PLAN_UPDATED_EVENT, refresh);
+    window.addEventListener('qadri-account-updated', refresh);
+    window.addEventListener('storage', refresh);
+    return () => { window.removeEventListener(IRRIGATION_PLAN_UPDATED_EVENT, refresh); window.removeEventListener('qadri-account-updated', refresh); window.removeEventListener('storage', refresh); };
+  }, [account?.id]);
   if (!account) return <Redirect to="/sign-in" />;
   const chat = readUserData<unknown[]>('qadri-chat-history-v1', []); const landscape = readUserData<unknown>('qadri-site-plan-v1', null);
   const saveProfile = (event: FormEvent) => { event.preventDefault(); const error = updateProfile({ name, phone, address }); setNotice(error || 'تم تحديث بياناتك، وتم إرسالها إلى دليل العملاء.'); window.setTimeout(() => setNotice(''), 3000); };
-  return <><PublicPageNav /><main className="public-section account-profile" dir="rtl"><div className="account-profile-head"><div><div className="eyebrow">AYOUB AI / PROFILE</div><h1>{account.name}</h1><p dir="ltr">{account.phone}</p><p className="page-desc">رقم الهاتف غير موثق بـOTP، والسجلات محفوظة في Neon لكنها مشتركة وليست خاصة أو معزولة لكل حساب.</p></div><button className="btn secondary small" onClick={() => { signOut(); setLocation('/'); }}><LogOut size={14} /> تسجيل الخروج</button></div><form className="panel account-profile-form" onSubmit={saveProfile}><div className="eyebrow">بيانات العميل</div><h2>تعديل بياناتي</h2><div className="account-profile-fields"><label>الاسم<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>رقم الهاتف<input dir="ltr" type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required /></label><label className="full">العنوان<input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="اختياري" /></label></div><button className="btn" type="submit">حفظ بياناتي</button>{notice && <p className="account-profile-notice" role="status">{notice}</p>}</form><div className="account-service-grid"><Link href="/chat" className="panel account-service-card"><MessageSquareText size={20} /><strong>محادثات AI</strong><span>{chat.length ? `${chat.length} رسالة محفوظة` : 'ابدأ أول محادثة'}</span></Link><Link href="/landscape-editor" className="panel account-service-card"><MapPinned size={20} /><strong>مخطط Landscape</strong><span>{landscape ? 'آخر مخطط محفوظ' : 'لا يوجد مخطط بعد'}</span></Link><Link href="/plants" className="panel account-service-card"><Sprout size={20} /><strong>دليل النباتات الموثق</strong><span>افتح الأسماء والمراجع والبيانات المتاحة لكل سجل</span></Link></div></main></>;
+  const markPlantWatered = (plantId: string) => {
+    if (!irrigationPlan) return;
+    const updated = advancePlantAfterWatering(irrigationPlan, plantId);
+    setActiveIrrigationPlan(updated); setIrrigationPlan(updated);
+  };
+  const toggleIrrigationNotifications = async () => {
+    if (!irrigationPlan) return;
+    let enabled = false;
+    try {
+      if ('Notification' in window) {
+        const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+        enabled = permission === 'granted';
+      }
+    } catch { enabled = false; }
+    const updated = { ...irrigationPlan, notificationsEnabled: enabled };
+    setActiveIrrigationPlan(updated); setIrrigationPlan(updated);
+    setNotice(enabled ? 'تم تفعيل إشعارات المتصفح أثناء فتح الموقع.' : 'لم تُفعّل إشعارات المتصفح؛ ستظل المواعيد ظاهرة في الملف.');
+    window.setTimeout(() => setNotice(''), 4500);
+  };
+  const formatIrrigationDue = (value: string) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? 'غير محدد' : new Intl.DateTimeFormat('ar', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  };
+  return <><PublicPageNav /><main className="public-section account-profile" dir="rtl"><div className="account-profile-head"><div><div className="eyebrow">AYOUB AI / PROFILE</div><h1>{account.name}</h1><p dir="ltr">{account.phone}</p><p className="page-desc">رقم الهاتف غير موثق بـOTP، والسجلات محفوظة في Neon لكنها مشتركة وليست خاصة أو معزولة لكل حساب.</p></div><button className="btn secondary small" onClick={() => { signOut(); setLocation('/'); }}><LogOut size={14} /> تسجيل الخروج</button></div><form className="panel account-profile-form" onSubmit={saveProfile}><div className="eyebrow">بيانات العميل</div><h2>تعديل بياناتي</h2><div className="account-profile-fields"><label>الاسم<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>رقم الهاتف<input dir="ltr" type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required /></label><label className="full">العنوان<input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="اختياري" /></label></div><button className="btn" type="submit">حفظ بياناتي</button>{notice && <p className="account-profile-notice" role="status">{notice}</p>}</form>
+    <section className="panel account-irrigation-plan" aria-labelledby="account-irrigation-title">
+      <div className="account-irrigation-head"><div><div className="eyebrow">AYOUB AI / IRRIGATION</div><h2 id="account-irrigation-title">خطة الري النشطة</h2><p>تظهر هنا النتائج التي حللها AI ثم فعّلتها.</p></div><Link className="btn secondary small" href="/irrigation-plan">{irrigationPlan ? 'إدارة الخطة' : 'إنشاء خطة ري'}</Link></div>
+      {!irrigationPlan?.plants.length ? <div className="account-irrigation-empty"><Leaf size={18}/><span>لا توجد خطة ري مفعّلة في ملفك.</span></div> : <>
+        <p className="account-irrigation-summary">{irrigationPlan.summaryAr}</p>
+        <div className="account-irrigation-list">{irrigationPlan.plants.map((plant) => {
+          const dueNow = new Date(plant.nextWaterAt).getTime() <= Date.now();
+          return <article className="account-irrigation-plant" key={plant.id}>
+            <div className="account-irrigation-plant-head"><div><h3>{plant.plantName}</h3><span>{plant.stage}{plant.region ? ` · ${plant.region}` : ''}</span></div><strong className={dueNow ? 'is-due' : ''}>{dueNow ? 'موعد السقي الآن' : formatIrrigationDue(plant.nextWaterAt)}</strong></div>
+            <div className="account-irrigation-metrics"><span><b>{plant.litersPerPlant} لتر</b> لكل نبتة</span><span><b>كل {plant.intervalDays} يوم</b></span></div>
+            <p>{plant.recommendationAr}</p>
+            <ul className="account-irrigation-citations">{plant.citations.map((citation) => <li key={citation.url}><a href={citation.url} target="_blank" rel="noreferrer">{citation.title}</a></li>)}</ul>
+            <button type="button" className="btn secondary small" onClick={() => markPlantWatered(plant.id)}><Check size={14}/> تم السقي</button>
+          </article>;
+        })}</div>
+        <div className="account-irrigation-actions"><button type="button" className="btn secondary small" onClick={() => void toggleIrrigationNotifications()}>{irrigationPlan.notificationsEnabled ? 'إيقاف إشعارات المتصفح' : 'تفعيل إشعارات المتصفح'}</button><span>تعمل الإشعارات عند فتح الموقع ومنح الإذن فقط؛ المواعيد تظل ظاهرة هنا.</span></div>
+      </>}
+      <p className="account-irrigation-privacy">بيانات الحساب في هذا الموقع غير موثقة أو معزولة أمنيًا. تُحفظ الخطة بلا صور؛ لا تضع معلومات حساسة فيها.</p>
+    </section>
+    <div className="account-service-grid"><Link href="/chat" className="panel account-service-card"><MessageSquareText size={20} /><strong>محادثات AI</strong><span>{chat.length ? `${chat.length} رسالة محفوظة` : 'ابدأ أول محادثة'}</span></Link><Link href="/landscape-editor" className="panel account-service-card"><MapPinned size={20} /><strong>مخطط Landscape</strong><span>{landscape ? 'آخر مخطط محفوظ' : 'لا يوجد مخطط بعد'}</span></Link><Link href="/plants" className="panel account-service-card"><Sprout size={20} /><strong>دليل النباتات الموثق</strong><span>افتح الأسماء والمراجع والبيانات المتاحة لكل سجل</span></Link></div></main></>;
 }
 type SocialIcon = 'facebook' | 'instagram' | 'linkedin' | 'youtube' | 'website';
 type SocialLink = { id: string; label: string; url: string; icon: SocialIcon };
@@ -1710,10 +1763,10 @@ function Router() {
 }
 function App() {
   if (!clerkPubKey) {
-    return <AccountProvider><AdminSettingsProvider><QueryClientProvider client={queryClient}><TooltipProvider><LanguageProvider><WouterRouter base={basePath}><PublicPreviewRouter /></WouterRouter><Toaster /></LanguageProvider></TooltipProvider></QueryClientProvider></AdminSettingsProvider></AccountProvider>;
+    return <AccountProvider><AdminSettingsProvider><QueryClientProvider client={queryClient}><TooltipProvider><LanguageProvider><WouterRouter base={basePath}><PublicPreviewRouter /></WouterRouter><IrrigationReminderMonitor /><Toaster /></LanguageProvider></TooltipProvider></QueryClientProvider></AdminSettingsProvider></AccountProvider>;
   }
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} routerPush={(to) => { window.history.pushState(null, '', stripBase(to)); window.dispatchEvent(new PopStateEvent('popstate')); }} routerReplace={(to) => { window.history.replaceState(null, '', stripBase(to)); window.dispatchEvent(new PopStateEvent('popstate')); }}>
-    <AccountProvider><AdminSettingsProvider><QueryClientProvider client={queryClient}><TooltipProvider><LanguageProvider><WouterRouter base={basePath}><Router /></WouterRouter><Toaster /></LanguageProvider></TooltipProvider></QueryClientProvider></AdminSettingsProvider></AccountProvider>
+    <AccountProvider><AdminSettingsProvider><QueryClientProvider client={queryClient}><TooltipProvider><LanguageProvider><WouterRouter base={basePath}><Router /></WouterRouter><IrrigationReminderMonitor /><Toaster /></LanguageProvider></TooltipProvider></QueryClientProvider></AdminSettingsProvider></AccountProvider>
   </ClerkProvider>;
 }
 

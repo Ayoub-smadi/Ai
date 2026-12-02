@@ -5,6 +5,13 @@
 
 المراجع المعتمدة حصريًا: FAO irrigation scheduling (https://www.fao.org/4/t7202e/t7202e06.htm)، FAO Crop Evapotranspiration (https://openknowledge.fao.org/bitstreams/e7d053e8-9c16-4ceb-80d5-990865b794c6/download)، University of Minnesota Extension (https://extension.umn.edu/natural-resources/conservation/agricultural-soil-and-water/basics-of-irrigation-scheduling)، USDA NRCS texture-by-feel (https://www.nrcs.usda.gov/sites/default/files/2022-11/texture-by-feel.pdf).
 
+## التدفق الجديد: دفعة نباتات ثم تحليل ثم تفعيل
+زر «إضافة إلى خطة الري» يضيف البيانات والصور مؤقتًا إلى قائمة من 1 إلى 6 نباتات من دون استدعاء AI. زر «تحليل عبر AI» يرسل الدفعة مرة واحدة إلى التكامل الزراعي الحالي، ويعرض لكل معرّف بالضبط نتيجة AI صالحة بها كمية الماء باللتر لكل نبتة وفاصل الري بالأيام وشرح موجز واستشهادات من المصادر المسموحة؛ لا تعرض نتائج جزئية أو محلية ولا تسمح بالتفعيل إذا فشل أي عنصر. بعد نجاح الدفعة فقط، يختار المستخدم وقت التذكير ويضغط «تفعيل خطة الري» لحفظ نسخة لا تحتوي الصور في ملفه، حيث تظهر النباتات والكميات والفواصل والمواعيد والمراجع في `/account`. يمكنه تعليم كل نبات «تم السقي» لإعادة جدولة موعده فقط استنادًا إلى فاصل AI.
+
+تُستخدم مساعدات `readUserData` و`saveUserData` الحالية ومكوّن منفصل لمراقبة الاستحقاق أثناء فتح الموقع؛ طلب إذن المتصفح لا يحدث إلا بفعل صريح. تبقى المواعيد ظاهرة في الملف حتى لو رفض المستخدم الإذن. لا يوجد حاليًا Push أو Service Worker، لذلك لا ندّعي أن الإشعار يصل عند إغلاق الموقع. حساب الموقع وبياناته موصوفة أصلًا بأنها غير موثقة/غير معزولة أمنيًا؛ لا تحفظ صور النباتات أو التربة ولا تدّعي خصوصية خاصة بالخطة.
+
+الكود المعدل: `artifacts/ayoub-ai/src/pages/irrigation-plan-page.tsx` وCSS للواجهة متعددة النباتات، `artifacts/api-server/src/routes/agriculture-chat.ts` للمخططات والتحقق من استجابة الدفعة، وحدة `src/lib/irrigation-plan.ts` للتخزين والمواعيد، مكوّن `src/components/irrigation-reminder-monitor.tsx` للتنبيهات أثناء بقاء الموقع مفتوحًا، و`artifacts/ayoub-ai/src/App.tsx` لعرض الخطة في الملف الشخصي ومراقبة الاستحقاق على مستوى التطبيق. يُبقى `IRRIGATION_VISION_ENABLED` مغلقًا حتى يثبت دعم الرؤية في التكامل الحالي؛ لا استدلال مدفوع أثناء هذا التعديل.
+
 ## البنية والتصميم
 - `artifacts/ayoub-ai/src/pages/irrigation-plan-page.tsx` وCSS المجاور: نموذج عربي متجاوب مع صورة التربة المطلوبة، صورة النبتة الاختيارية، وقائمة مراحل النمو القديمة؛ النتائج لا تظهر إلا بعد استجابة موثقة؛ استخدام صورة القطرة المقدمة بجانب «كيف نحسب الكمية؟».
 - `artifacts/ayoub-ai/public/drop.png`: نسخة مباشرة من الصورة المرفقة.
