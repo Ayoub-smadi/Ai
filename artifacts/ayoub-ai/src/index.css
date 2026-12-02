@@ -158,7 +158,7 @@ h1,h2,h3,p { margin-top:0; } h1 {font-size:clamp(30px,4vw,43px);letter-spacing:-
 .source-label{font:9px var(--app-font-mono);text-transform:uppercase;letter-spacing:.08em;color:#02061868;margin:18px 0 9px;}
 .handoff{border:1px solid #02061830;border-radius:9px;padding:11px;font-size:10px;line-height:1.6;margin-top:13px;}
 .public-home{min-height:100dvh;background:#fff;color:#020618;overflow:hidden;}
-.account-login-page{position:relative;isolation:isolate;background:#020618 url('/hero-slide-1.png') center/cover no-repeat;background-attachment:fixed;}
+.account-login-page{position:relative;isolation:isolate;background:#020618 url('/signin-background.jpeg') center/cover no-repeat;background-attachment:fixed;}
 .account-login-page:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(135deg,#020618d9 0%,#02061875 46%,#315c3c8c 100%);pointer-events:none;}
 .account-login-page .public-nav,.account-login-page .public-section{position:relative;z-index:1;}
 .account-login-page .public-nav{background:#020618d9;backdrop-filter:blur(14px);}

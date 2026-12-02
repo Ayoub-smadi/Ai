@@ -1025,7 +1025,7 @@ function AdminLoginPage() {
   return (
     <main className="admin-login-page" dir="rtl">
       <section className="admin-login-visual" role="button" tabIndex={0} aria-label="إظهار نموذج الدخول بالنقر المزدوج" onDoubleClick={() => setIsLoginFormVisible(true)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setIsLoginFormVisible(true); } }}>
-        <img src="/hero-slide-1.png" alt="الصورة التعريفية الرئيسية لموقع أيوب AI" />
+        <img src="/signin-background.jpeg" alt="مشتل القادري والنباتات المحيطة بالممر" />
         <div className="admin-login-visual-overlay" />
       </section>
       <div className="admin-login-content" id="admin-login-form">
