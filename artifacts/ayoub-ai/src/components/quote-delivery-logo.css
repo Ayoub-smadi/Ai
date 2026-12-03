@@ -1,0 +1,22 @@
+.quote-delivery-logo{width:clamp(205px,22vw,280px);height:68px;justify-self:center;display:flex;align-items:center;min-width:0}
+.quote-delivery-logo svg{display:block;width:100%;height:100%;overflow:visible}
+.qdl-truck{transform-box:view-box;transform-origin:0 0;transform:translate(66px,0);animation:qdl-drive 11s cubic-bezier(.45,0,.55,1) infinite}
+.qdl-truck-fallback{opacity:1;filter:drop-shadow(0 2px 1px #20382730)}
+.qdl-loader-arm{transform-box:fill-box;transform-origin:0 0;animation:qdl-load-arm 1.1s ease-in-out infinite alternate}
+.qdl-greeting-arm{transform-box:fill-box;transform-origin:100% 100%;animation:qdl-wave 1.5s ease-in-out infinite}
+.qdl-load-sapling{transform-box:view-box;transform-origin:0 0;opacity:0;animation-duration:11s;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
+.qdl-load-sapling-one{animation-name:qdl-load-one}
+.qdl-load-sapling-two{animation-name:qdl-load-two}
+.qdl-load-sapling-three{animation-name:qdl-load-three}
+.qdl-loaded-trees{opacity:0;animation:qdl-loaded 11s ease-in-out infinite}
+.qdl-handoff-sapling{opacity:0;transform-box:view-box;transform-origin:0 0;animation:qdl-handoff 11s ease-in-out infinite}
+@keyframes qdl-drive{0%,49%{transform:translate(66px,0)}66%,96%{transform:translate(285px,0)}100%{transform:translate(66px,0)}}
+@keyframes qdl-load-one{0%,4%{opacity:1;transform:translate(58px,49px)}17%{opacity:1;transform:translate(96px,20px)}23%,100%{opacity:0;transform:translate(96px,20px)}}
+@keyframes qdl-load-two{0%,13%{opacity:0;transform:translate(58px,49px)}14%,18%{opacity:1;transform:translate(58px,49px)}30%{opacity:1;transform:translate(111px,17px)}35%,100%{opacity:0;transform:translate(111px,17px)}}
+@keyframes qdl-load-three{0%,26%{opacity:0;transform:translate(58px,49px)}27%,31%{opacity:1;transform:translate(58px,49px)}43%{opacity:1;transform:translate(124px,22px)}48%,100%{opacity:0;transform:translate(124px,22px)}}
+@keyframes qdl-loaded{0%,36%{opacity:0}43%,74%{opacity:1}82%,100%{opacity:0}}
+@keyframes qdl-handoff{0%,78%{opacity:0;transform:translate(300px,38px)}83%{opacity:1;transform:translate(333px,34px)}91%{opacity:1;transform:translate(370px,39px)}95%,100%{opacity:0;transform:translate(370px,39px)}}
+@keyframes qdl-load-arm{from{transform:rotate(-8deg)}to{transform:rotate(15deg)}}
+@keyframes qdl-wave{0%,54%,100%{transform:rotate(0)}59%,68%{transform:rotate(-24deg)}63%,73%{transform:rotate(19deg)}}
+@media(max-width:680px){.customer-quote-header{grid-template-columns:auto minmax(0,1fr) auto;gap:7px}.quote-delivery-logo{width:clamp(116px,36vw,150px);height:52px}.customer-quote-label{font-size:10px;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.qdl-truck,.qdl-loader-arm,.qdl-greeting-arm,.qdl-load-sapling,.qdl-loaded-trees,.qdl-handoff-sapling{animation:none!important}.qdl-loaded-trees{opacity:1}.qdl-load-sapling,.qdl-handoff-sapling{opacity:0}}
