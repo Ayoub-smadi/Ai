@@ -30,7 +30,7 @@ export default function QuoteDeliveryLogo() {
 
   const houseX = viewBoxWidth - 48;
   const waitingPersonX = houseX - 12;
-  const truckStopX = waitingPersonX - 86;
+  const truckStopX = waitingPersonX - 78;
   const animationStyle = {
     '--qdl-drive-end': `${truckStopX}px`,
     '--qdl-handoff-start': `${truckStopX + 15}px`,
@@ -62,12 +62,6 @@ export default function QuoteDeliveryLogo() {
         <rect x="398" y="46" width="5" height="5" rx=".7" fill="#b6d1cb" />
         <path d="M391 62h35" stroke="#799879" strokeWidth="2" strokeLinecap="round" />
       </g>
-      <g className="qdl-waiting-person" transform={`translate(${waitingPersonX - 378} 0)`}>
-        <circle cx="378" cy="46" r="4" fill="#a96f4d" />
-        <path d="M375 51q3-3 6 0l2 10h-10Z" fill="#486a54" />
-        <path className="qdl-greeting-arm" d="M375 53l-6-6" fill="none" stroke="#a96f4d" strokeWidth="2.3" strokeLinecap="round" />
-        <path d="m375 61-3 6m7-6 3 6" stroke="#46534a" strokeWidth="2" strokeLinecap="round" />
-      </g>
       <g className="qdl-loader">
         <circle cx="38" cy="44" r="4" fill="#a96f4d" />
         <path d="M34 49q4-3 8 0l2 11H32Z" fill="#526f57" />
@@ -95,6 +89,12 @@ export default function QuoteDeliveryLogo() {
         <circle cx="67" cy="59" r="5.5" fill="#324337" /><circle cx="67" cy="59" r="2.2" fill="#dce2d7" />
         <circle cx="68" cy="45" r="3" fill="#bf8059" />
         <path d="M65 48h6v7h-6Z" fill="#365a42" />
+      </g>
+      <g className="qdl-waiting-person" transform={`translate(${waitingPersonX - 378} 0)`}>
+        <circle cx="378" cy="46" r="4" fill="#a96f4d" />
+        <path d="M375 51q3-3 6 0l2 10h-10Z" fill="#486a54" />
+        <path className="qdl-greeting-arm" d="M375 53l-6-6" fill="none" stroke="#a96f4d" strokeWidth="2.3" strokeLinecap="round" />
+        <path d="m375 61-3 6m7-6 3 6" stroke="#46534a" strokeWidth="2" strokeLinecap="round" />
       </g>
       <g className="qdl-handoff-sapling"><Sapling /></g>
       <path d="M16 61q3-5 6 0m8 0q3-5 6 0" fill="none" stroke="#71956e" strokeWidth="1.4" strokeLinecap="round" />
