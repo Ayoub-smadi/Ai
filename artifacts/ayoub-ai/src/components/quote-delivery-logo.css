@@ -14,7 +14,7 @@
 .qdl-load-sapling-three{animation-name:qdl-load-three}
 .qdl-loaded-trees{opacity:0;animation:qdl-loaded 16s ease-in-out infinite}
 .qdl-handoff-sapling{opacity:0;transform-box:view-box;transform-origin:0 0;animation:qdl-handoff 16s ease-in-out infinite}
-@keyframes qdl-drive{0%,48%{transform:translate(66px,0)}64%,75%{transform:translate(var(--qdl-drive-end,302px),0)}95%,100%{transform:translate(66px,0)}}
+@keyframes qdl-drive{0%,48%{transform:translate(66px,0)}64%,86%{transform:translate(var(--qdl-drive-end,302px),0)}98%,100%{transform:translate(66px,0)}}
 @keyframes qdl-load-one{0%,4%{opacity:1;transform:translate(58px,49px)}17%{opacity:1;transform:translate(96px,20px)}23%,100%{opacity:0;transform:translate(96px,20px)}}
 @keyframes qdl-load-two{0%,13%{opacity:0;transform:translate(58px,49px)}14%,18%{opacity:1;transform:translate(58px,49px)}30%{opacity:1;transform:translate(111px,17px)}35%,100%{opacity:0;transform:translate(111px,17px)}}
 @keyframes qdl-load-three{0%,26%{opacity:0;transform:translate(58px,49px)}27%,31%{opacity:1;transform:translate(58px,49px)}43%{opacity:1;transform:translate(124px,22px)}48%,100%{opacity:0;transform:translate(124px,22px)}}
