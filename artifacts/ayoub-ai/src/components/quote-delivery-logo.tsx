@@ -30,14 +30,14 @@ export default function QuoteDeliveryLogo() {
 
   const houseX = viewBoxWidth - 48;
   const waitingPersonX = houseX - 12;
-  const truckStopX = waitingPersonX - 78;
+  const truckStopX = houseX - 82;
   const animationStyle = {
     '--qdl-drive-end': `${truckStopX}px`,
     '--qdl-handoff-start': `${truckStopX + 15}px`,
     '--qdl-handoff-end': `${waitingPersonX - 8}px`,
   } as CSSProperties;
 
-  return <div ref={sceneRef} className="quote-delivery-logo" role="img" aria-label="قادري AI: عامل يحمّل الأشجار عند يسار الطريق، ثم تنقلها شاحنة إلى البيت والشخص المنتظر قرب زر العودة للموقع" style={animationStyle}>
+  return <div ref={sceneRef} className="quote-delivery-logo" role="img" aria-label="عامل يحمّل ثلاث شجرات في الشاحنة؛ تصل الشاحنة إلى المنزل، وتسلّم الأشجار للشخص المنتظر واحدة تلو الأخرى، ثم تعود لتكرر الرحلة قرب زر العودة للموقع" style={animationStyle}>
     <svg viewBox={`0 0 ${viewBoxWidth} 90`} aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="qdl-sky" x1="0" x2="0" y1="0" y2="1">
@@ -71,7 +71,8 @@ export default function QuoteDeliveryLogo() {
       <g className="qdl-load-sapling qdl-load-sapling-one"><Sapling /></g>
       <g className="qdl-load-sapling qdl-load-sapling-two"><Sapling /></g>
       <g className="qdl-load-sapling qdl-load-sapling-three"><Sapling /></g>
-      <g className="qdl-truck">
+      <g className="qdl-truck" transform={`translate(${truckStopX} 0)`}>
+        <animateTransform className="qdl-truck-motion" attributeName="transform" attributeType="XML" type="translate" values={`66 0;66 0;${truckStopX} 0;${truckStopX} 0;66 0;66 0`} keyTimes="0;0.44;0.52;0.70;0.95;1" dur="12s" repeatCount="indefinite" />
         <g className="qdl-truck-fallback">
           <path d="M4 38h47v20H4Z" fill="#547c5b" stroke="#365b41" strokeWidth="1.5" strokeLinejoin="round" />
           <path d="M9 42h35M9 47h35" stroke="#759477" strokeWidth="1.2" strokeLinecap="round" />
@@ -96,7 +97,9 @@ export default function QuoteDeliveryLogo() {
         <path className="qdl-greeting-arm" d="M375 53l-6-6" fill="none" stroke="#a96f4d" strokeWidth="2.3" strokeLinecap="round" />
         <path d="m375 61-3 6m7-6 3 6" stroke="#46534a" strokeWidth="2" strokeLinecap="round" />
       </g>
-      <g className="qdl-handoff-sapling"><Sapling /></g>
+      <g className="qdl-handoff-sapling qdl-handoff-sapling-one"><Sapling /></g>
+      <g className="qdl-handoff-sapling qdl-handoff-sapling-two"><Sapling /></g>
+      <g className="qdl-handoff-sapling qdl-handoff-sapling-three"><Sapling /></g>
       <path d="M16 61q3-5 6 0m8 0q3-5 6 0" fill="none" stroke="#71956e" strokeWidth="1.4" strokeLinecap="round" />
       <circle cx="22" cy="26" r="1.4" fill="#c7d7bc" /><circle cx="213" cy="27" r="1.7" fill="#c7d7bc" />
       <circle cx={viewBoxWidth - 190} cy="26" r="1.5" fill="#c7d7bc" />
