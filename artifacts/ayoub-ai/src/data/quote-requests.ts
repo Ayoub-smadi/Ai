@@ -21,6 +21,21 @@ export type QuoteRequest = {
   quoteTotal?: number;
 };
 
+const QUOTE_IMAGE_ORIGIN = 'https://www.alqadrioffers.online';
+
+export function resolveQuoteRequestImage(image?: string): string | undefined {
+  const normalized = image?.trim();
+  if (!normalized) return undefined;
+  if (/^(https?:|data:|blob:)/i.test(normalized)) return normalized;
+  if (normalized.startsWith('/api/images/')) {
+    const hostname = typeof window === 'undefined' ? '' : window.location.hostname;
+    const isProductionHost = hostname === 'alqadrioffers.online' || hostname.endsWith('.alqadrioffers.online');
+    const origin = isProductionHost && typeof window !== 'undefined' ? window.location.origin : QUOTE_IMAGE_ORIGIN;
+    return `${origin}${normalized}`;
+  }
+  return normalized;
+}
+
 const STORAGE_KEY = 'qadri-quote-requests-v1';
 
 export function getQuoteRequests(): QuoteRequest[] {

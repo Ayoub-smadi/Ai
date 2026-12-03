@@ -3,24 +3,12 @@ import { ArrowLeft, Check, ChevronRight, Minus, Plus, Search, ShoppingBag, Sprou
 import { Link } from 'wouter';
 import { quoteCatalog, type QuoteCatalogCategory, type QuoteCatalogItem } from '@/data/quote-catalog';
 import { getManagedPlants } from '@/data/managed-plants';
-import { submitQuoteRequest, type QuoteRequestItem } from '@/data/quote-requests';
+import { resolveQuoteRequestImage, submitQuoteRequest, type QuoteRequestItem } from '@/data/quote-requests';
 import QuoteDeliveryLogo from '@/components/quote-delivery-logo';
 import './quote-request-plant-images.css';
 
 type CartItem = QuoteRequestItem & { productId: string };
 const plantSizes = ['صغير', 'متوسط', 'كبير'];
-const IMAGE_ORIGIN = 'https://www.alqadrioffers.online';
-
-function resolveCatalogImage(image: string): string {
-  if (/^(https?:|data:|blob:)/i.test(image)) return image;
-  if (image.startsWith('/api/images/')) {
-    const origin = window.location.hostname.endsWith('alqadrioffers.online') ? window.location.origin : IMAGE_ORIGIN;
-    return `${origin}${image}`;
-  }
-  return image;
-}
-
-
 function catalogWithManagedPlants(): QuoteCatalogCategory[] {
   const plants = getManagedPlants();
   return [
@@ -57,7 +45,7 @@ export default function PublicQuoteRequestPage() {
     setCart((items) => {
       const existing = items.find((item) => item.productId === productId);
       if (existing) return items.map((item) => item.productId === productId ? { ...item, quantity: item.quantity + selectedQuantity } : item);
-      return [...items, { productId, id: selectedProduct.id, name: selectedProduct.nameAr, category: selectedProduct.categoryAr, image: selectedProduct.image, size: selectedSize, quantity: selectedQuantity }];
+      return [...items, { productId, id: selectedProduct.id, name: selectedProduct.nameAr, category: selectedProduct.categoryAr, image: resolveQuoteRequestImage(selectedProduct.image), size: selectedSize, quantity: selectedQuantity }];
     });
     setSelectedProduct(null);
     setSelectedQuantity(1);
@@ -80,7 +68,7 @@ export default function PublicQuoteRequestPage() {
           <div className="customer-quote-toolbar"><label className="customer-quote-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث عن نبتة أو منتج..." /></label><span>{categories.reduce((total, category) => total + category.items.length, 0)} منتج</span></div>
           <div className="customer-quote-browser">
             <aside className="customer-quote-categories">{visibleCategories.map((category) => <button key={category.id} className={category.id === (currentCategory?.id || activeCategory) ? 'active' : ''} onClick={() => setActiveCategory(category.id)}><span className="quote-category-mark"><Sprout size={17} /></span><span><strong>{category.nameAr}</strong><small>{category.items.length} منتج</small></span><ChevronRight size={15} /></button>)}</aside>
-            <div className="customer-quote-products">{currentCategory ? <><div className="customer-quote-category-title"><div><span className="eyebrow">{currentCategory.nameEn}</span><h2>{currentCategory.nameAr}</h2></div><span>{currentCategory.items.length} منتج</span></div><div className="customer-quote-product-grid">{currentCategory.items.map((item) => <button type="button" className="customer-quote-product" key={item.id} onClick={() => { setSelectedProduct(item); setSelectedSize('متوسط'); setSelectedQuantity(1); }}><span className="customer-quote-product-image">{item.image ? <img src={resolveCatalogImage(item.image)} alt={item.nameAr} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : <Sprout size={34} />}<span className="customer-quote-photo-shade" /><span className="customer-quote-photo-caption"><span className="customer-quote-product-name">{item.nameAr}</span><small className="customer-quote-product-latin" dir="ltr">{item.nameEn}</small><span className="customer-quote-product-description">{item.descriptionAr}</span></span><span className="customer-quote-photo-open"><Plus size={13} /> اختر الحجم والكمية</span></span></button>)}</div></> : <div className="customer-quote-empty">لا توجد نتائج مطابقة. جرّب اسمًا آخر.</div>}
+            <div className="customer-quote-products">{currentCategory ? <><div className="customer-quote-category-title"><div><span className="eyebrow">{currentCategory.nameEn}</span><h2>{currentCategory.nameAr}</h2></div><span>{currentCategory.items.length} منتج</span></div><div className="customer-quote-product-grid">{currentCategory.items.map((item) => <button type="button" className="customer-quote-product" key={item.id} onClick={() => { setSelectedProduct(item); setSelectedSize('متوسط'); setSelectedQuantity(1); }}><span className="customer-quote-product-image">{item.image ? <img src={resolveQuoteRequestImage(item.image) || item.image} alt={item.nameAr} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : <Sprout size={34} />}<span className="customer-quote-photo-shade" /><span className="customer-quote-photo-caption"><span className="customer-quote-product-name">{item.nameAr}</span><small className="customer-quote-product-latin" dir="ltr">{item.nameEn}</small><span className="customer-quote-product-description">{item.descriptionAr}</span></span><span className="customer-quote-photo-open"><Plus size={13} /> اختر الحجم والكمية</span></span></button>)}</div></> : <div className="customer-quote-empty">لا توجد نتائج مطابقة. جرّب اسمًا آخر.</div>}
               {cart.length > 0 && <div className="customer-quote-continue-row"><span>أضفت {cart.reduce((total, item) => total + item.quantity, 0)} إلى الطلب</span><button type="button" className="btn customer-quote-continue" onClick={() => setCheckoutOpen(true)}>متابعة الطلب <ArrowLeft size={16} /></button></div>}
             </div>
           </div>
@@ -107,7 +95,7 @@ export default function PublicQuoteRequestPage() {
       <section className="customer-quote-modal" onClick={(event) => event.stopPropagation()}>
         <button type="button" className="icon-button customer-quote-modal-close" onClick={() => setSelectedProduct(null)} aria-label="إغلاق"><X size={18} /></button>
         <div className="customer-quote-modal-picture">
-          {selectedProduct.image ? <img src={resolveCatalogImage(selectedProduct.image)} alt={selectedProduct.nameAr} loading="lazy" decoding="async" /> : <Sprout size={30} />}
+          {selectedProduct.image ? <img src={resolveQuoteRequestImage(selectedProduct.image) || selectedProduct.image} alt={selectedProduct.nameAr} loading="lazy" decoding="async" /> : <Sprout size={30} />}
           <div className="customer-quote-modal-shade" />
           <div className="customer-quote-modal-hero-copy"><span><Sprout size={14} />{selectedProduct.categoryAr}</span><h2>{selectedProduct.nameAr}</h2></div>
         </div>
