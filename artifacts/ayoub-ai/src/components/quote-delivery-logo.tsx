@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import './quote-delivery-logo.css';
 
 function Sapling({ className = '' }: { className?: string }) {
@@ -9,8 +10,35 @@ function Sapling({ className = '' }: { className?: string }) {
 }
 
 export default function QuoteDeliveryLogo() {
-  return <div className="quote-delivery-logo" role="img" aria-label="قادري AI: شاحنة المشتل تحمّل الأشجار وتوصلها إلى البيت">
-    <svg viewBox="0 0 430 90" aria-hidden="true" focusable="false">
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const [viewBoxWidth, setViewBoxWidth] = useState(430);
+
+  useEffect(() => {
+    const node = sceneRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const updateWidth = () => {
+      const { width, height } = node.getBoundingClientRect();
+      if (!width || !height) return;
+      const nextWidth = Math.max(430, Math.ceil(width * 90 / height));
+      setViewBoxWidth((current) => current === nextWidth ? current : nextWidth);
+    };
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(node);
+    updateWidth();
+    return () => observer.disconnect();
+  }, []);
+
+  const houseX = viewBoxWidth - 48;
+  const waitingPersonX = houseX - 12;
+  const truckStopX = waitingPersonX - 86;
+  const animationStyle = {
+    '--qdl-drive-end': `${truckStopX}px`,
+    '--qdl-handoff-start': `${truckStopX + 15}px`,
+    '--qdl-handoff-end': `${waitingPersonX - 8}px`,
+  } as CSSProperties;
+
+  return <div ref={sceneRef} className="quote-delivery-logo" role="img" aria-label="قادري AI: عامل يحمّل الأشجار عند يسار الطريق، ثم تنقلها شاحنة إلى البيت والشخص المنتظر قرب زر العودة للموقع" style={animationStyle}>
+    <svg viewBox={`0 0 ${viewBoxWidth} 90`} aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="qdl-sky" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#edf4e9" />
@@ -21,19 +49,20 @@ export default function QuoteDeliveryLogo() {
           <stop offset="1" stopColor="#747f76" />
         </linearGradient>
       </defs>
-      <rect x="4" y="8" width="422" height="68" rx="18" fill="url(#qdl-sky)" />
-      <path d="M12 65h406" stroke="#d5dfd1" strokeWidth="1" />
-      <path d="M14 70h402" stroke="url(#qdl-road)" strokeWidth="12" strokeLinecap="round" />
-      <path d="M24 70h388" stroke="#f4f0d7" strokeWidth="1.3" strokeDasharray="8 8" />
-      <path d="M15 80h42m17 0h26m284 0h34" stroke="#b9caa9" strokeWidth="1.4" strokeLinecap="round" />
-      <g className="qdl-house">
+      <rect x="4" y="8" width={viewBoxWidth - 8} height="68" rx="18" fill="url(#qdl-sky)" />
+      <path d={`M0 65h${viewBoxWidth - 12}`} stroke="#d5dfd1" strokeWidth="1" />
+      <path d={`M0 70h${viewBoxWidth - 14}`} stroke="url(#qdl-road)" strokeWidth="12" strokeLinecap="round" />
+      <path d={`M8 70h${viewBoxWidth - 30}`} stroke="#f4f0d7" strokeWidth="1.3" strokeDasharray="8 8" />
+      <path d="M15 80h42m17 0h26" stroke="#b9caa9" strokeWidth="1.4" strokeLinecap="round" />
+      <path d={`M${houseX - 65} 80h26m17 0h34`} stroke="#b9caa9" strokeWidth="1.4" strokeLinecap="round" />
+      <g className="qdl-house" transform={`translate(${houseX - 390} 0)`}>
         <path d="M390 42 408 27l19 15" fill="#bb7452" stroke="#8e5940" strokeWidth="1.4" strokeLinejoin="round" />
         <rect x="395" y="42" width="26" height="20" rx="2" fill="#f4e9cf" stroke="#9b7958" strokeWidth="1" />
         <rect x="405" y="50" width="7" height="12" rx="1" fill="#66836a" />
         <rect x="398" y="46" width="5" height="5" rx=".7" fill="#b6d1cb" />
         <path d="M391 62h35" stroke="#799879" strokeWidth="2" strokeLinecap="round" />
       </g>
-      <g className="qdl-waiting-person">
+      <g className="qdl-waiting-person" transform={`translate(${waitingPersonX - 378} 0)`}>
         <circle cx="378" cy="46" r="4" fill="#a96f4d" />
         <path d="M375 51q3-3 6 0l2 10h-10Z" fill="#486a54" />
         <path className="qdl-greeting-arm" d="M375 53l-6-6" fill="none" stroke="#a96f4d" strokeWidth="2.3" strokeLinecap="round" />
@@ -68,8 +97,9 @@ export default function QuoteDeliveryLogo() {
         <path d="M65 48h6v7h-6Z" fill="#365a42" />
       </g>
       <g className="qdl-handoff-sapling"><Sapling /></g>
-      <path d="M16 61q3-5 6 0m8 0q3-5 6 0m200 1q3-5 6 0m8 0q3-5 6 0" fill="none" stroke="#71956e" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M16 61q3-5 6 0m8 0q3-5 6 0" fill="none" stroke="#71956e" strokeWidth="1.4" strokeLinecap="round" />
       <circle cx="22" cy="26" r="1.4" fill="#c7d7bc" /><circle cx="213" cy="27" r="1.7" fill="#c7d7bc" />
+      <circle cx={viewBoxWidth - 190} cy="26" r="1.5" fill="#c7d7bc" />
     </svg>
   </div>;
 }

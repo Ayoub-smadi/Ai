@@ -72,7 +72,7 @@ export default function PublicQuoteRequestPage() {
   };
 
   return <main className={`customer-quote-page${cart.length > 0 ? ' has-cart' : ''}`} dir="rtl">
-    <header className="customer-quote-header"><Link className="btn secondary small" href="/"><ArrowLeft size={15} />العودة للموقع</Link><QuoteDeliveryLogo /><span className="customer-quote-label">طلب عرض سعر</span></header>
+    <header className="customer-quote-header"><Link className="btn secondary small" href="/"><ArrowLeft size={15} />العودة للموقع</Link><div className="customer-quote-brand-scene"><QuoteDeliveryLogo /></div></header>
     {submittedId ? <section className="quote-success-card"><div className="quote-success-icon"><Check size={25} /></div><div className="eyebrow">تم استلام طلبك</div><h1>شكرًا لك، وصلنا طلب عرض السعر</h1><p>سيقوم فريق المشتل بمراجعته والتواصل معك على رقم الهاتف المسجّل.</p><div className="quote-request-reference">رقم الطلب <strong dir="ltr">{submittedId.slice(0, 8).toUpperCase()}</strong></div><Link className="btn" href="/">العودة للموقع</Link></section> : <>
       <section className="customer-quote-intro"><div className="eyebrow">QADRI NURSERY / QUOTE REQUEST</div><h1>اختر نباتاتك واطلب تسعيرها</h1><p>أضف النباتات التي ترغب بها، حدّد الحجم والكمية، ثم أرسل بيانات التواصل وطريقة الاستلام.</p></section>
       {!checkoutOpen ? <div className="customer-quote-layout">
