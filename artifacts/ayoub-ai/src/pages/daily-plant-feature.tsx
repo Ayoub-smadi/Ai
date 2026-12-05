@@ -1,11 +1,44 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CalendarDays, Leaf, Sprout, Sun } from 'lucide-react';
 import { getManagedPlants, type ManagedPlant } from '@/data/managed-plants';
+import { plantHomepageCareByProfileId, plantHomepageCareProfileIdByPlantId } from '@/data/plant-homepage-care';
 import './daily-plant-feature.css';
 
 const FIRST_DAY = '2026-11-01';
 const GOLD_STAR_ID = 'id-1779350171772-4t3d6';
 const IMAGE_ORIGIN = 'https://www.alqadrioffers.online';
+const NON_PLANT_CATALOG_IDS = new Set([
+  'id-1781349460241-t4igd',
+  'id-1786877713986-1c8ac',
+  'id-1782653633845-qulsm',
+  'id-1782653767927-2wnuk',
+  'id-1782653789928-hw6td',
+  'id-1787817965957-kaxv6',
+  'id-1780917880079-s4e5t',
+  'id-1780918021372-huh6d',
+  'id-1780921572001-ccqkr',
+  'id-1780922331170-31xi5',
+  'id-1780922515746-4y3ig',
+  'id-1780922645834-bwbj1',
+  'id-1783330327430-a4ob0',
+  'id-1783330435668-y37sg',
+  'id-1786877951229-u9kk9',
+  'id-1788674432331-2hj29',
+  'id-1788674616582-yscqr',
+]);
+
+const FALLBACK_CARE = {
+  ar: {
+    plantingSeason: 'ازرع في فترة معتدلة بعد التحقق من موسم النوع المحدد، وتجنب الحر الشديد والصقيع.',
+    climate: 'تحقق من احتياج النوع للضوء والحرارة؛ اختر موقعًا مناسبًا وعرّض النبات للشمس تدريجيًا.',
+    soil: 'استخدم تربة مناسبة للنوع وجيدة التصريف، وتجنب بقاء الجذور في ماء راكد.',
+  },
+  en: {
+    plantingSeason: 'Plant during a mild period suited to the identified species; avoid extreme heat and frost.',
+    climate: 'Check the identified species’ light and temperature needs; choose a suitable site and acclimate it gradually to sun.',
+    soil: 'Use well-drained soil suited to the species, and avoid leaving the roots in standing water.',
+  },
+};
 
 type Language = 'ar' | 'en';
 
@@ -24,7 +57,7 @@ function isGoldStar(plant: ManagedPlant): boolean {
 }
 
 function getDailyPlant(plants: ManagedPlant[], day: string): ManagedPlant | null {
-  const withPhotos = plants.filter((plant) => typeof plant.image === 'string' && plant.image.trim().length > 0);
+  const withPhotos = plants.filter((plant) => plant.source === 'plant' && !NON_PLANT_CATALOG_IDS.has(plant.id) && typeof plant.image === 'string' && plant.image.trim().length > 0);
   if (!withPhotos.length) return null;
   const firstPlant = withPhotos.find(isGoldStar) || withPhotos[0];
   const rotation = [firstPlant, ...withPhotos.filter((plant) => plant.id !== firstPlant.id)];
@@ -42,8 +75,8 @@ function resolveImageUrl(image: string): string {
   return image;
 }
 
-function InfoItem({ icon, label, value, language }: { icon: ReactNode; label: string; value?: string; language: Language }) {
-  return <article className="daily-plant-fact"><span className="daily-plant-fact-icon">{icon}</span><div><span className="daily-plant-fact-label">{label}</span><p>{value?.trim() || (language === 'ar' ? 'لم تُضف المعلومة بعد' : 'Care detail not added yet')}</p></div></article>;
+function InfoItem({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+  return <article className="daily-plant-fact"><span className="daily-plant-fact-icon">{icon}</span><div><span className="daily-plant-fact-label">{label}</span><p>{value}</p></div></article>;
 }
 
 export default function DailyPlantFeature({ lang }: { lang: Language }) {
@@ -70,6 +103,12 @@ export default function DailyPlantFeature({ lang }: { lang: Language }) {
 
   const dateLabel = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-JO' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${today}T12:00:00`));
   const arabic = lang === 'ar';
+  const careProfileId = plant ? plantHomepageCareProfileIdByPlantId[plant.id] : undefined;
+  const careFields = careProfileId ? plantHomepageCareByProfileId[careProfileId] : undefined;
+  const fallbackCare = arabic ? FALLBACK_CARE.ar : FALLBACK_CARE.en;
+  const plantingSeason = (arabic ? plant?.plantingSeasonAr : plant?.plantingSeasonEn)?.trim() || careFields?.[arabic ? 'plantingSeasonAr' : 'plantingSeasonEn'] || fallbackCare.plantingSeason;
+  const preferredClimate = (arabic ? plant?.preferredClimateAr : plant?.preferredClimateEn)?.trim() || careFields?.[arabic ? 'preferredClimateAr' : 'preferredClimateEn'] || fallbackCare.climate;
+  const soilType = (arabic ? plant?.soilTypeAr : plant?.soilTypeEn)?.trim() || careFields?.[arabic ? 'soilTypeAr' : 'soilTypeEn'] || fallbackCare.soil;
   const displayName = plant && !arabic && isGoldStar(plant) ? 'Goldcrest Cypress' : (plant?.[arabic ? 'nameAr' : 'nameEn'] || plant?.nameAr || '');
   const displayCategory = plant ? (arabic ? plant.categoryAr : plant.categoryEn) : '';
 
@@ -92,11 +131,17 @@ export default function DailyPlantFeature({ lang }: { lang: Language }) {
           <p className="daily-plant-scientific">{plant.scientificName || plant.nameEn}</p>
           <p className="daily-plant-description">{arabic ? plant.descriptionAr : plant.descriptionEn}</p>
           <div className="daily-plant-facts">
-            <InfoItem icon={<CalendarDays size={17} />} label={arabic ? 'موعد الزراعة' : 'Planting time'} value={arabic ? plant.plantingSeasonAr : plant.plantingSeasonEn} language={lang} />
-            <InfoItem icon={<Sun size={17} />} label={arabic ? 'الطقس والإضاءة' : 'Weather & light'} value={arabic ? plant.preferredClimateAr : plant.preferredClimateEn} language={lang} />
-            <InfoItem icon={<Sprout size={17} />} label={arabic ? 'التربة المناسبة' : 'Suitable soil'} value={arabic ? plant.soilTypeAr : plant.soilTypeEn} language={lang} />
+            <InfoItem icon={<CalendarDays size={17} />} label={arabic ? 'موعد الزراعة' : 'Planting time'} value={plantingSeason} />
+            <InfoItem icon={<Sun size={17} />} label={arabic ? 'الطقس والإضاءة' : 'Weather & light'} value={preferredClimate} />
+            <InfoItem icon={<Sprout size={17} />} label={arabic ? 'التربة المناسبة' : 'Suitable soil'} value={soilType} />
           </div>
-          <div className="daily-plant-source">{arabic ? 'مراجع العناية:' : 'Care references:'} <a href="https://plants.ces.ncsu.edu/plants/hesperocyparis-macrocarpa-goldcrest/" target="_blank" rel="noreferrer">NC State Extension</a><span>·</span><a href="https://www.rhs.org.uk/plants/types/trees/planting-trees-shrubs" target="_blank" rel="noreferrer">RHS</a></div>
+          {careFields?.sources.length ? <div className="daily-plant-source">
+            <span>{arabic ? 'مراجع العناية:' : 'Care references:'}</span>
+            {careFields.sources.map((source, index) => <Fragment key={source.url}>
+              {index > 0 && <span aria-hidden="true">·</span>}
+              <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
+            </Fragment>)}
+          </div> : null}
         </div>
       </div> : <div className="daily-plant-empty"><Leaf size={32} /><strong>{arabic ? 'أضف صور نباتات إلى الكتالوج' : 'Add plant photos to the catalog'}</strong><span>{arabic ? 'ستظهر هنا نبتة مختلفة كل يوم من النباتات التي لها صورة.' : 'A different plant with a photo will appear here each day.'}</span></div>}
     </div>

@@ -190,7 +190,7 @@ const researchedProfiles: Record<string, PlantCareProfile> = {
   "orn-hedge-shrubs": {
     "careAr": "اسقِ بعمق مع ترك الطبقة السطحية تجف قليلًا بين الريات، وضع نشارة خفيفة. اترك تهوية داخل السياج بقص انتقائي ولا تقص بإفراط أو إلى الخشب القديم. افحص الآفات قبل التسميد؛ لا تسمّد روتينيًا دون تحليل. لا تدفن طوق الجذر.",
     "id": "orn-hedge-shrubs",
-    "lightSoilAr": "معظمها يثمر في الشمس إلى الظل الجزئي، لكن الاختيار النوعي مهم؛ وفر ظلًا بعد الظهر للبقس في المواقع الحارة، وشمسًا أو نصف ظل للفوتينيا. تربة خصبة جيدة الصرف؛ أنواع فوتينيا معينة تتضرر في التربة الكلسية. لا تزرع في بقع تتجمع فيها المياه.",
+    "lightSoilAr": "معظمها ينجح في الشمس إلى الظل الجزئي، لكن الاختيار النوعي مهم؛ وفر ظلًا بعد الظهر للبقس في المواقع الحارة، وشمسًا أو نصف ظل للفوتينيا. تربة خصبة جيدة الصرف؛ أنواع فوتينيا معينة تتضرر في التربة الكلسية. لا تزرع في بقع تتجمع فيها المياه.",
     "matchNotesAr": "يطابق أولًا Euonymus وBuxus وMurraya وPittosporum وDuranta وViburnum وNandina وDodonaea وHebe وCarissa وBerberis وMyrtus وPolygala وConocarpus وPhotinia وLigustrum. الاسم «مرجان موشح سياج» غير محدد علميًا، لذلك يدرج هنا مؤقتًا كتحوط مع ضرورة تأكيد نوعه من بطاقة المشتل.",
     "pests": [
       {
@@ -3865,12 +3865,54 @@ const researchedProfiles: Record<string, PlantCareProfile> = {
   }
 };
 
+const homepageSpecificProfiles: Record<string, PlantCareProfile> = {
+  "orn-bougainvillea": {
+    ...fallbackProfile,
+    id: "orn-bougainvillea",
+    titleAr: "الجهنمية (المجنونة)",
+    matchNotesAr: "يشمل هذا الملف أصناف الجهنمية الثلاثة المسجلة في الكتالوج، بما فيها المجنونة المقزمة. تختلف تفاصيل النمو باختلاف الصنف والظروف المحلية.",
+    summaryAr: "شجيرة مزهرة حساسة للصقيع، وتزهر جيدًا في الشمس والتربة جيدة الصرف. وفر دعامة للأصناف المتسلقة، واحمِ الشتلات الجديدة من البرد والحر الشديد.",
+    plantingSeasonAr: "الربيع بعد استقرار الدفء وزوال خطر الصقيع؛ في المناطق الدافئة يمكن الغرس في الخريف المعتدل. تجنب نقل الشتلة في موجة حر أو برد.",
+    lightSoilAr: "شمس مباشرة 6 ساعات أو أكثر يوميًا لإزهار أفضل؛ تتحمل الحرارة بعد التأسيس لكنها حساسة للصقيع. تربة رملية أو طميية جيدة الصرف؛ تجنب تشبعها بالماء.",
+    sources: [
+      { title: "Bougainvillea — NC State Extension Plant Toolbox", url: "https://plants.ces.ncsu.edu/plants/bougainvillea/" },
+      { title: "How to grow bougainvillea — RHS", url: "https://www.rhs.org.uk/plants/bougainvillea/growing-guide" },
+    ],
+  },
+  "vitex-agnus-castus": {
+    ...fallbackProfile,
+    id: "vitex-agnus-castus",
+    titleAr: "كف مريم (Vitex agnus-castus)",
+    matchNotesAr: "ملف مخصص للنبات المسجل باسم Vitex agnus-castus؛ قد تختلف هيئة النمو وتحمل البرد حسب الصنف والموقع.",
+    summaryAr: "شجيرة كبيرة أو شجرة صغيرة متساقطة الأوراق تجذب الملقحات. تفضل الشمس والصرف الجيد، وتتحمل الجفاف بعد استقرارها؛ قد يتضرر نموها من الصقيع.",
+    plantingSeasonAr: "اغرس في الربيع بعد انقضاء الصقيع أو في الخريف المعتدل، حين تسمح الحرارة المعتدلة بتأسيس الجذور قبل قيظ الصيف. في المواقع الباردة احمِ النبات؛ تختلف الاستجابة حسب الموقع والصنف.",
+    lightSoilAr: "شمس مباشرة 6 ساعات أو أكثر يوميًا لإزهار أفضل؛ يتحمل الحر والجفاف بعد التأسيس، وقد يتأثر بالبرد والصقيع. يتقبل تربة رملية أو طميية أو طينية بشرط الصرف الجيد؛ تجنب التشبع بالماء.",
+    sources: [
+      { title: "Vitex agnus-castus — NC State Extension Plant Toolbox", url: "https://plants.ces.ncsu.edu/plants/vitex-agnus-castus/" },
+      { title: "Chastetree — UF/IFAS Gardening Solutions", url: "https://gardeningsolutions.ifas.ufl.edu/plants/trees-and-shrubs/trees/chastetree/" },
+    ],
+  },
+  "turf-grass": {
+    ...fallbackProfile,
+    id: "turf-grass",
+    titleAr: "النجيل (النوع غير محدد)",
+    matchNotesAr: "اسم الكتالوج لا يحدد نوع العشب أو صنفه؛ تختلف مواعيد التأسيس وظروف النمو بين أعشاب الموسم الدافئ والبارد، لذا تُعرض توصيات مشروطة ويجب تأكيد النوع محليًا.",
+    summaryAr: "لا يمكن تحديد برنامج موحد قبل معرفة نوع النجيل. اختر الموسم وفق كونه عشبًا دافئًا أو باردًا، وجهز موقعًا مشمسًا جيد الصرف.",
+    plantingSeasonAr: "يعتمد الموعد على نوع العشب: عشب الموسم البارد يزرع غالبًا في أواخر الصيف إلى أوائل الخريف، والدافئ في أواخر الربيع/أوائل الصيف بعد دفء التربة. أكّد النوع والصنف وتعليمات المشتل؛ تختلف التواريخ باختلاف المناخ.",
+    lightSoilAr: "شمس كاملة (نحو 6 ساعات مباشرة أو أكثر) أفضل؛ تتحمل بعض الأنواع ظلًا جزئيًا، ولا ينجح العشب جيدًا في الظل العميق. تربة جيدة الصرف وغير متصلبة؛ تجنب المواقع التي يتجمع فيها الماء، وافحص التربة قبل التأسيس.",
+    sources: [
+      { title: "Starting a New Lawn — University of Maryland Extension", url: "https://extension.umd.edu/resource/starting-new-lawn" },
+      { title: "Turfgrass Establishment for Texas — Texas A&M AgriLife Extension", url: "https://mytexas.ag.tamu.edu/publications/turfgrass-establishment-for-texas-ecological-turf-tips/" },
+    ],
+  },
+};
+
 const plantProfileIds: Record<string, string> = {
   "id-1779350171772-4t3d6": "orn-conifers",
   "id-1779350243601-wndbp": "orn-conifers",
   "id-1779350740951-gw4be": "orn-conifers",
   "id-1779350951073-u2wd1": "orn-conifers",
-  "id-1780309599829-zus3s": "orn-drought-flowering",
+  "id-1780309599829-zus3s": "orn-bougainvillea",
   "id-1789811578917-p90hr": "orn-ficus",
   "id-1779351822550-1xmcl": "orn-ornamental-trees",
   "id-1779351368746-qtd4n": "orn-flowering-shrubs",
@@ -3916,7 +3958,7 @@ const plantProfileIds: Record<string, string> = {
   "id-1780488933847-7y8uc": "orn-climbers",
   "id-1780489450679-0g416": "orn-climbers",
   "id-1780489247761-uihz7": "orn-foliage-perennials",
-  "id-1780559550945-ijelk": "orn-drought-flowering",
+  "id-1780559550945-ijelk": "orn-bougainvillea",
   "id-1780559728281-zh8d4": "orn-foliage-perennials",
   "id-1780560015356-3kxsq": "orn-drought-flowering",
   "id-1780560179018-iti7l": "orn-foliage-perennials",
@@ -3934,7 +3976,7 @@ const plantProfileIds: Record<string, string> = {
   "id-1785313077846-k3l3g": "orn-hedge-shrubs",
   "id-1785313701474-b7aos": "orn-drought-flowering",
   "id-1785314011731-6llz7": "orn-flowering-shrubs",
-  "id-1785314090524-s6x3m": "orn-drought-flowering",
+  "id-1785314090524-s6x3m": "orn-bougainvillea",
   "id-1787504917678-6njio": "orn-hedge-shrubs",
   "id-1787990192795-ijnf1": "orn-ornamental-trees",
   "id-1789554612454-v0tph": "orn-hedge-shrubs",
@@ -3949,6 +3991,7 @@ const plantProfileIds: Record<string, string> = {
   "id-1791271790603-pe9ck": "orn-hedge-shrubs",
   "id-1791624661216-b470h": "orn-ornamental-trees",
   "id-1792310388758-ln1mi": "orn-ornamental-trees",
+  "id-1792398387123-hkphd": "vitex-agnus-castus",
   "id-1792398388758-hkphd": "orn-ornamental-trees",
   "id-1792398626896-gho4e": "orn-hedge-shrubs",
   "id-1792842556690-d3os0": "orn-hedge-shrubs",
@@ -4044,6 +4087,7 @@ const plantProfileIds: Record<string, string> = {
   "id-1779714548754-5k52h": "tropical-avocado",
   "id-1779714704099-x39vy": "tropical-pineapple",
   "id-1780297007709-tthoo": "cactus-fruiting-unspecified",
+  "id-1790081508318-va81r": "turf-grass",
   "id-1779358172348-gt162": "agave-americana-care",
   "id-1779358749102-n0xjg": "cacti-barrel-columnar",
   "id-1780220336994-5b2pi": "cacti-barrel-columnar",
@@ -4102,5 +4146,5 @@ const plantProfileIds: Record<string, string> = {
 
 export function getPlantCareProfile(plantId: string, _categoryId: string): PlantCareProfile {
   const profileId = plantProfileIds[plantId];
-  return (profileId && researchedProfiles[profileId]) || fallbackProfile;
+  return (profileId && (researchedProfiles[profileId] || homepageSpecificProfiles[profileId])) || fallbackProfile;
 }
