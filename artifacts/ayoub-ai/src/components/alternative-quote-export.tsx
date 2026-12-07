@@ -42,8 +42,8 @@ type ModalStep = 'choose' | 'edit' | 'registry';
 
 const REGISTRY_KEY = 'qadri-alternative-quote-registry-v1';
 const templateOptions: TemplateOption[] = [
-  { id: 'haybah', name: 'مشاتل الريف الأخضر', description: 'اسم المشتل وختمه المرفق، ويتضمن الختم اسم المدير ورقم الهاتف.' },
-  { id: 'wadi', name: 'مشتل الأندلس الزراعي', description: 'ختم الأندلس الدائري المرفق، دون إضافة شعار.' },
+  { id: 'haybah', name: 'مشاتل الريف الأخضر', description: 'هوية خضراء هادئة مع ترويسة علوية وختم الريف الأخضر المعتمد.' },
+  { id: 'wadi', name: 'مشتل الأندلس الزراعي', description: 'تصميم أزرق رسمي بإطار دائري وختم الأندلس الزراعي المرفق.' },
   { id: 'athil', name: 'الأصيل', description: 'قالب مفتوح؛ اختر الاسم والختم واكتب بيانات العرض بنفسك.' },
 ];
 

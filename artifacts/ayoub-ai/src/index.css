@@ -966,7 +966,8 @@ html[dir="rtl"] .builder-question{align-self:flex-start;border-radius:12px 12px 
 .alt-quote-thumbnail-bottom{display:grid;grid-template-columns:1fr 56px;gap:10px;margin-top:auto;}
 .alt-quote-thumbnail-bottom i{height:16px;border:1px dashed color-mix(in srgb,var(--thumb-accent),white 65%);border-radius:3px;}
 .alt-quote-thumbnail-footer{height:6px;margin-top:3px;border-top:1px dashed #cfd8d1;}
-.alt-quote-template-thumbnail--wadi{--thumb-accent:#477455;border-radius:18px 6px 6px 6px;}
+.alt-quote-template-thumbnail--haybah{--thumb-accent:#477455;}
+.alt-quote-template-thumbnail--wadi{--thumb-accent:#294355;border-radius:18px 6px 6px 6px;}
 .alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-top{inset:0 auto 0 0;width:8px;height:auto;}
 .alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-logo{border-radius:50%;}
 .alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-title{border-radius:0 6px 6px 0;}
@@ -982,7 +983,8 @@ html[dir="rtl"] .builder-question{align-self:flex-start;border-radius:12px 12px 
 .alt-quote-export-error{margin:0 0 12px;color:#a03630;font-size:11px;}
 .alt-quote-render-root{position:fixed;left:0;top:0;z-index:-1;width:794px;height:0;overflow:hidden;visibility:hidden;pointer-events:none;}
 .alt-quote-export-page{--alt-ink:#203444;--alt-accent:#294f65;--alt-wash:#edf2f5;--alt-line:#d2dce1;position:relative;box-sizing:border-box;width:794px;height:1123px;min-height:1123px;max-height:1123px;overflow:hidden;display:flex;flex-direction:column;gap:19px;padding:48px 56px 34px;background:#fff;color:#1d2b31;font-family:var(--app-font,Arial,sans-serif);}
-.alt-quote-sheet--wadi{--alt-ink:#244a34;--alt-accent:#557d5b;--alt-wash:#edf3e9;--alt-line:#d7e2d2;}
+.alt-quote-sheet--haybah{--alt-ink:#244a34;--alt-accent:#557d5b;--alt-wash:#edf3e9;--alt-line:#d7e2d2;}
+.alt-quote-sheet--wadi{--alt-ink:#203444;--alt-accent:#294f65;--alt-wash:#edf2f5;--alt-line:#d2dce1;}
 .alt-quote-sheet--athil{--alt-ink:#563b2d;--alt-accent:#9a6e43;--alt-wash:#f6f0e6;--alt-line:#e1d3bd;font-family:Georgia,'Times New Roman',serif;}
 .alt-quote-page-rail{position:absolute;inset:0 auto 0 0;width:7px;background:var(--alt-accent);}
 .alt-quote-document-head{display:grid;grid-template-columns:78px minmax(0,1fr) 135px;align-items:center;gap:16px;padding-bottom:17px;border-bottom:2px solid var(--alt-accent);}
@@ -1031,17 +1033,17 @@ html[dir="rtl"] .builder-question{align-self:flex-start;border-radius:12px 12px 
 .alt-quote-page-grow{flex:1;min-height:8px;}
 .alt-quote-empty-footer{height:47px;flex:0 0 47px;display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px dashed var(--alt-line);}
 .alt-quote-empty-footer div{width:34%;height:16px;border-bottom:1px dotted #e0e5e1;}
-.alt-quote-sheet--haybah .alt-quote-document-head{margin:-48px -56px 0;padding:40px 56px 21px;background:#203b4b;color:#fff;border:0;}
+.alt-quote-sheet--haybah .alt-quote-document-head{margin:-48px -56px 0;padding:40px 56px 21px;background:#557d5b;color:#fff;border:0;}
 .alt-quote-sheet--haybah .alt-quote-logo-slot{border-color:#ffffff66;}
 .alt-quote-sheet--haybah .alt-quote-company-copy,.alt-quote-sheet--haybah .alt-quote-document-mark{color:#fff;}
 .alt-quote-sheet--haybah .alt-quote-company-copy small,.alt-quote-sheet--haybah .alt-quote-document-mark small{color:#d1dce0;}
 .alt-quote-sheet--haybah .alt-quote-document-mark{background:#ffffff14;}
-.alt-quote-sheet--haybah .alt-quote-items-table th{background:#203b4b;}
+.alt-quote-sheet--haybah .alt-quote-items-table th{background:#557d5b;}
 .alt-quote-sheet--wadi .alt-quote-page-rail{width:11px;}
 .alt-quote-sheet--wadi .alt-quote-document-head{border-bottom:1px solid var(--alt-line);}
-.alt-quote-sheet--wadi .alt-quote-logo-slot{border-radius:50%;border-color:#8aab8c;}
+.alt-quote-sheet--wadi .alt-quote-logo-slot{border-radius:50%;border-color:#6c8797;}
 .alt-quote-sheet--wadi .alt-quote-document-mark{border-radius:18px 5px 18px 5px;}
-.alt-quote-sheet--wadi .alt-quote-items-table th{background:#e8f0e4;color:#294a32;border-bottom:2px solid #9fb89c;}
+.alt-quote-sheet--wadi .alt-quote-items-table th{background:#e8eef2;color:#29495c;border-bottom:2px solid #9aafbd;}
 .alt-quote-sheet--wadi .alt-quote-items-table{border-radius:10px;}
 .alt-quote-sheet--athil .alt-quote-page-rail{inset:13px auto 13px 13px;width:2px;background:#c5a477;}
 .alt-quote-sheet--athil .alt-quote-document-head{display:flex;flex-direction:column;align-items:center;gap:9px;margin-top:-15px;padding:0 0 15px;border-top:3px double #b48956;border-bottom:3px double #b48956;text-align:center;}
@@ -1149,18 +1151,18 @@ html[dir="rtl"] .builder-question{align-self:flex-start;border-radius:12px 12px 
 .alt-quote-totals-box .alt-quote-grand-total strong{font-size:14px;}
 .alt-quote-empty-footer{height:52px;flex-basis:52px;}
 .alt-quote-sheet--wadi .alt-quote-page-rail{width:0;}
-.alt-quote-sheet--wadi .alt-quote-document-head{position:relative;box-sizing:border-box;width:198px;height:198px;min-height:198px;margin:0 auto;padding:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px solid #557d5b;border-radius:50%;background:#fbfdf8;text-align:center;}
-.alt-quote-sheet--wadi .alt-quote-document-head::before{position:absolute;inset:8px;border:1px solid #a8c1a1;border-radius:50%;content:"";pointer-events:none;}
+.alt-quote-sheet--wadi .alt-quote-document-head{position:relative;box-sizing:border-box;width:198px;height:198px;min-height:198px;margin:0 auto;padding:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px solid #294f65;border-radius:50%;background:#f8fbfd;text-align:center;}
+.alt-quote-sheet--wadi .alt-quote-document-head::before{position:absolute;inset:8px;border:1px solid #9bb1bf;border-radius:50%;content:"";pointer-events:none;}
 .alt-quote-sheet--wadi .alt-quote-company-copy{position:relative;z-index:1;justify-items:center;text-align:center;}
 .alt-quote-sheet--wadi .alt-quote-company-copy strong{font-size:20px;}
 .alt-quote-sheet--wadi .alt-quote-company-copy span{font-size:11px;}
 .alt-quote-sheet--wadi .alt-quote-document-mark{position:relative;z-index:1;justify-items:center;gap:3px;padding:0;background:transparent;text-align:center;}
-.alt-quote-sheet--wadi .alt-quote-document-mark span{color:#56745b;font-size:9px;}
-.alt-quote-sheet--wadi .alt-quote-document-mark strong{color:#284b32;font-size:12px;}
-.alt-quote-sheet--wadi .alt-quote-document-mark small{color:#718276;font-size:9px;}
+.alt-quote-sheet--wadi .alt-quote-document-mark span{color:#5f7888;font-size:9px;}
+.alt-quote-sheet--wadi .alt-quote-document-mark strong{color:#29495c;font-size:12px;}
+.alt-quote-sheet--wadi .alt-quote-document-mark small{color:#71808a;font-size:9px;}
 .alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-top{inset:0 auto 0 0;width:7px;height:auto;}
-.alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-header{width:62px;height:62px;min-height:62px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border:1.5px solid #648569;border-radius:50%;}
-.alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-stamp{width:11px;height:11px;border-color:#648569;}
+.alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-header{width:62px;height:62px;min-height:62px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border:1.5px solid #617f91;border-radius:50%;}
+.alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-stamp{width:11px;height:11px;border-color:#617f91;}
 .alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-company{width:34px;height:4px;}
 .alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-number{display:none;}
 .alt-quote-template-thumbnail--wadi .alt-quote-thumbnail-title{width:42%;margin-inline:auto;}
