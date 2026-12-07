@@ -150,6 +150,11 @@ function AlternativeQuotePage({
   const rows = pageItems.length ? pageItems : [null];
   const namedItemCount = quote.items.filter((item) => item.name.trim()).length;
   const heading = normalizeHeading(quote.title);
+  const copy = template === 'haybah'
+    ? { customer: 'اسم الجهة', phone: 'هاتف التواصل', location: 'عنوان المشروع', items: 'بيان التوريد', detail: 'الوصف', notes: 'تنبيهات التنفيذ' }
+    : template === 'wadi'
+      ? { customer: 'العميل المستفيد', phone: 'وسيلة الاتصال', location: 'موقع التسليم', items: 'قائمة النباتات', detail: 'البيان', notes: 'شروط العرض' }
+      : { customer: 'مقدم إلى', phone: 'رقم الهاتف', location: 'الموقع', items: 'تفاصيل الأصناف والخدمات', detail: 'التفاصيل', notes: 'ملاحظات' };
   return (
     <article className={`alt-quote-export-page alt-quote-sheet--${template}`} dir="rtl">
       <div className="alt-quote-page-rail" />
@@ -171,15 +176,15 @@ function AlternativeQuotePage({
       </div>
 
       <section className="alt-quote-customer-grid">
-        <div><small>مقدم إلى</small><strong>{quote.customer || ' '}</strong></div>
-        <div><small>رقم الهاتف</small><strong dir="ltr">{quote.customerPhone || ' '}</strong></div>
-        <div><small>الموقع</small><strong>{quote.customerLocation || ' '}</strong></div>
+        <div><small>{copy.customer}</small><strong>{quote.customer || ' '}</strong></div>
+        <div><small>{copy.phone}</small><strong dir="ltr">{quote.customerPhone || ' '}</strong></div>
+        <div><small>{copy.location}</small><strong>{quote.customerLocation || ' '}</strong></div>
       </section>
 
-      <div className="alt-quote-items-heading"><h2>تفاصيل الأصناف والخدمات</h2><span>{namedItemCount} بنود</span></div>
+      <div className="alt-quote-items-heading"><h2>{copy.items}</h2><span>{namedItemCount} بنود</span></div>
       <table className="alt-quote-items-table">
         <colgroup><col className="alt-quote-col-number" /><col className="alt-quote-col-name" /><col className="alt-quote-col-description" /><col className="alt-quote-col-quantity" /><col className="alt-quote-col-price" /><col className="alt-quote-col-total" /></colgroup>
-        <thead><tr><th>م</th><th>الصنف</th><th>التفاصيل</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
+        <thead><tr><th>م</th><th>الصنف</th><th>{copy.detail}</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
         <tbody>
           {rows.map((item, index) => (
             <tr key={item ? `${item.name}-${startIndex + index}` : 'blank-row'}>
@@ -197,7 +202,7 @@ function AlternativeQuotePage({
       {isLastPage && (
         <>
           <section className="alt-quote-settlement">
-            <div className="alt-quote-notes-box"><strong>ملاحظات</strong><p>{quote.notes || ' '}</p></div>
+            <div className="alt-quote-notes-box"><strong>{copy.notes}</strong><p>{quote.notes || ' '}</p></div>
             <div className="alt-quote-totals-box">
               <div><span>المجموع الفرعي</span><strong>{amount(totals.subtotal, quote.currency)}</strong></div>
               {totals.discount > 0 && <div><span>الخصم</span><strong>− {amount(totals.discount, quote.currency)}</strong></div>}
