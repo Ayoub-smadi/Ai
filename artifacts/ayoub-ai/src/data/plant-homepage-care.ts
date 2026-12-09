@@ -59,6 +59,24 @@ export const plantHomepageCareByProfileId: Record<string, PlantHomepageCare> =
       }
     ]
   },
+  "plant-bauhinia-variegata": {
+    "plantingSeasonAr": "ازرع بوهينيا في الربيع أو الخريف المعتدل عندما تكون التربة دافئة وقابلة للعمل، واترك وقتًا لتكوين الجذور قبل الحر الشديد. أجرِ التقليم البنيوي الخفيف في السنوات الأولى لتكوين جذع وتاج متوازنين.",
+    "plantingSeasonEn": "Plant Bauhinia in warm spring or mild autumn, when the soil is workable, allowing time to establish before extreme heat. Use light structural pruning in the early years to develop a balanced trunk and canopy.",
+    "preferredClimateAr": "تنجح في المناخات الدافئة وتفضل الشمس الكاملة، مع تحمل ظل جزئي. تزهر أفضل مع ضوء قوي، وتتحمل فترات الجفاف بعد اكتمال تأسيسها.",
+    "preferredClimateEn": "It suits warm climates and prefers full sun, while tolerating partial shade. Strong light supports flowering, and established trees tolerate dry periods.",
+    "soilTypeAr": "تربة جيدة التصريف من الرمل أو الطمي أو الطين المحسن، مع تجنب الغمر المستمر. يمكن أن تنجح في تربة حمضية إلى قلوية قليلًا ما دام الصرف جيدًا.",
+    "soilTypeEn": "Use well-drained sandy, loamy, or improved clay soil and avoid persistent waterlogging. It can tolerate acidic to slightly alkaline soil when drainage is good.",
+    "sources": [
+      {
+        "title": "Bauhinia variegata: Orchid Tree — UF/IFAS Extension",
+        "url": "https://ask.ifas.ufl.edu/publication/ST092"
+      },
+      {
+        "title": "Bauhinia variegata — University of Arizona Campus Arboretum",
+        "url": "https://apps.cals.arizona.edu/arboretum/taxon.aspx?id=35"
+      }
+    ]
+  },
   "orn-hedge-shrubs": {
     "plantingSeasonAr": "الأفضل الخريف المعتدل إلى بداية الربيع حين لا تكون التربة متجمدة أو مشبعة، مع ري تأسيسي. في المناخات الحارة ازرع في الموسم الألطف وتجنب النقل قبيل الصيف؛ الأنواع الحساسة للصقيع تزرع بعد زوال خطره.",
     "plantingSeasonEn": "Mild autumn through early spring is best, when the soil is neither frozen nor waterlogged; provide establishment watering. In hot climates, plant in the milder season and avoid transplanting shortly before summer. Plant frost-sensitive species after the risk of frost has passed.",
@@ -1346,7 +1364,7 @@ export const plantHomepageCareProfileIdByPlantId: Record<string, string> =
   "id-1780312114625-7hqh6": "orn-flowering-shrubs",
   "id-1780312396851-bpgku": "orn-ornamental-trees",
   "id-1780314591670-t0x2w": "orn-flowering-shrubs",
-  "id-1780314794108-2lm25": "orn-ornamental-trees",
+  "id-1780314794108-2lm25": "plant-bauhinia-variegata",
   "id-1780315146673-rfd8k": "orn-foliage-perennials",
   "id-1780315200569-y5n89": "orn-foliage-perennials",
   "id-1780315384379-dpfm0": "orn-drought-flowering",
