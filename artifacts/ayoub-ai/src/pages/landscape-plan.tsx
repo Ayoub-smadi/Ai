@@ -1,5 +1,6 @@
-import { useRef, useState, type ChangeEvent, type CSSProperties, type PointerEvent } from 'react';
+import { cloneElement, useRef, useState, type ChangeEvent, type CSSProperties, type PointerEvent } from 'react';
 import { Circle, Download, Droplets, Flower2, ImagePlus, Mountain, Package, Route, Sparkles, Sprout, TreePine, Trash2, Undo2 } from 'lucide-react';
+import { generatedPlantLandscapeIcon } from '@/data/plant-landscape-icons';
 import LandscapeAiChat from './landscape-ai-chat';
 import './landscape-plan-engineering.css';
 
@@ -27,6 +28,8 @@ export type LandscapeAnnotation =
   | { id: string; kind: 'line'; x: number; y: number; length: number; thickness: number; angle: number; color: string }
   | { id: string; kind: 'number'; x: number; y: number; value: string; size: number; color: string };
 export type LandscapePoint = { x: number; y: number };
+export type LandscapeCoordinateShape = 'rectangle' | 'square' | 'triangle' | 'diamond' | 'hexagon';
+export type LandscapeCoordinateMarker = { id: string; x: number; y: number; shape: LandscapeCoordinateShape; size?: number; color?: string };
 export type LandscapeDrawingTool = 'boundary' | 'line' | 'building' | 'entrance' | 'path' | 'lawn' | 'parking' | 'paving' | 'water' | 'planter' | 'path-area';
 export type LandscapeDrawing =
   | { id: string; kind: 'stroke'; tool: 'boundary' | 'line' | 'path'; points: LandscapePoint[]; strokeWidth: number; scale?: number }
@@ -34,6 +37,8 @@ export type LandscapeDrawing =
 export type LandscapeQuote = {
   number: string;
   items: LandscapeQuoteItem[];
+  landscapeCoordinates?: { x?: number; y?: number };
+  landscapeCoordinateMarkers?: LandscapeCoordinateMarker[];
   showScientificNames?: boolean;
   landscapeDefaultSize?: number;
   landscapeDefaultShape?: LandscapeGlobalShape | 'auto';
@@ -51,6 +56,7 @@ type Props = {
   onGlobalSettingsChange: (size: number, shape: LandscapeGlobalShape) => void;
   onAnnotationsChange: (annotations: LandscapeAnnotation[]) => void;
   onDrawingsChange: (drawings: LandscapeDrawing[]) => void;
+  onCoordinateMarkersChange: (markers: LandscapeCoordinateMarker[]) => void;
   onGridChange: (value: boolean) => void;
   onCustomToolsChange: (tools: LandscapeCustomTool[]) => void;
   onCustomStampsChange: (stamps: LandscapeCustomStamp[]) => void;
@@ -145,6 +151,7 @@ export default function LandscapePlan({
   onGlobalSettingsChange,
   onAnnotationsChange,
   onDrawingsChange,
+  onCoordinateMarkersChange,
   onGridChange,
   onCustomToolsChange,
   onCustomStampsChange,
@@ -171,12 +178,14 @@ export default function LandscapePlan({
   const materialItems = items.filter((item) => item.category.includes('مواد Landscape /'));
   const annotations = quote.landscapeAnnotations ?? [];
   const drawings = quote.landscapeDrawings ?? [];
+  const coordinateMarkers = quote.landscapeCoordinateMarkers ?? [];
   const canvasRef = useRef<HTMLDivElement>(null);
   const planExportRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const drawSession = useRef<DrawSession | null>(null);
   const itemDrag = useRef<ItemDrag | null>(null);
   const drawingDrag = useRef<DrawingDrag | null>(null);
+  const coordinateMarkerDrag = useRef<{ id: string; pointerId: number; startClientX: number; startClientY: number; startX: number; startY: number } | null>(null);
   const annotationDrag = useRef<AnnotationDrag | null>(null);
   const customStampDrag = useRef<CustomStampDrag | null>(null);
   const textNoteDrag = useRef<TextNoteDrag | null>(null);
@@ -185,6 +194,7 @@ export default function LandscapePlan({
   const [activeTool, setActiveTool] = useState<LandscapeTool>('select');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
+  const [selectedCoordinateMarkerId, setSelectedCoordinateMarkerId] = useState<string | null>(null);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [viewMode] = useState<'plan' | 'table'>('plan');
@@ -208,6 +218,7 @@ export default function LandscapePlan({
   const selectedCustomStamp = customStamps.find((stamp) => stamp.id === selectedCustomStampId) ?? null;
   const selectedTextNote = textNotes.find((note) => note.id === selectedTextNoteId) ?? null;
   const selectedDrawing = drawings.find((drawing) => drawing.id === selectedDrawingId) ?? null;
+  const selectedCoordinateMarker = coordinateMarkers.find((marker) => marker.id === selectedCoordinateMarkerId) ?? null;
   const selectedAnnotation = annotations.find((annotation) => annotation.id === selectedAnnotationId) ?? null;
   const selectedItem = items.find((item) => item.id === selectedItemId) ?? null;
   const setAiChatVisibility = (open: boolean) => {
@@ -226,6 +237,7 @@ export default function LandscapePlan({
   const clearSelection = () => {
     setSelectedItemId(null);
     setSelectedDrawingId(null);
+    setSelectedCoordinateMarkerId(null);
     setSelectedAnnotationId(null);
     setSelectedCustomStampId(null);
     setSelectedTextNoteId(null);
@@ -390,6 +402,37 @@ export default function LandscapePlan({
   const endDrawingDrag = (event: PointerEvent<SVGElement | HTMLDivElement>) => {
     if (drawingDrag.current?.pointerId !== event.pointerId) return;
     drawingDrag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  };
+  const updateCoordinateMarker = (id: string, changes: Partial<LandscapeCoordinateMarker>) => {
+    onCoordinateMarkersChange(coordinateMarkers.map((marker) => marker.id === id ? { ...marker, ...changes } : marker));
+  };
+  const removeSelectedCoordinateMarker = () => {
+    if (!selectedCoordinateMarker) return;
+    onCoordinateMarkersChange(coordinateMarkers.filter((marker) => marker.id !== selectedCoordinateMarker.id));
+    setSelectedCoordinateMarkerId(null);
+  };
+  const startCoordinateMarkerDrag = (event: PointerEvent<SVGElement>, marker: LandscapeCoordinateMarker) => {
+    event.stopPropagation();
+    if (event.button !== 0 || activeTool !== 'select') return;
+    event.preventDefault();
+    coordinateMarkerDrag.current = { id: marker.id, pointerId: event.pointerId, startClientX: event.clientX, startClientY: event.clientY, startX: marker.x, startY: marker.y };
+    clearSelection();
+    setSelectedCoordinateMarkerId(marker.id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const moveCoordinateMarkerDrag = (event: PointerEvent<SVGElement>, id: string) => {
+    const active = coordinateMarkerDrag.current;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!active || active.id !== id || active.pointerId !== event.pointerId || !rect) return;
+    updateCoordinateMarker(id, {
+      x: Number(clamp(active.startX + (event.clientX - active.startClientX) / rect.width * 100, 0, 100).toFixed(1)),
+      y: Number(clamp(active.startY + (event.clientY - active.startClientY) / rect.height * 100, 0, 100).toFixed(1)),
+    });
+  };
+  const endCoordinateMarkerDrag = (event: PointerEvent<SVGElement>) => {
+    if (coordinateMarkerDrag.current?.pointerId !== event.pointerId) return;
+    coordinateMarkerDrag.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
   const updateAnnotation = (id: string, changes: Partial<LandscapeAnnotation>) => {
@@ -672,6 +715,27 @@ export default function LandscapePlan({
         : <polyline points={points} fill="none" stroke="transparent" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="stroke" onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={endDrawingDrag} onPointerCancel={endDrawingDrag} />}</>}
     </g>;
   };
+  const renderCoordinateMarker = (marker: LandscapeCoordinateMarker) => {
+    const size = marker.size ?? 7;
+    const half = size / 2;
+    const color = marker.color ?? '#c7779c';
+    const selected = selectedCoordinateMarkerId === marker.id;
+    const points = marker.shape === 'triangle'
+      ? `${marker.x},${marker.y - half} ${marker.x - half},${marker.y + half} ${marker.x + half},${marker.y + half}`
+      : marker.shape === 'diamond'
+        ? `${marker.x},${marker.y - half} ${marker.x + half},${marker.y} ${marker.x},${marker.y + half} ${marker.x - half},${marker.y}`
+        : marker.shape === 'hexagon'
+          ? `${marker.x - half * 0.85},${marker.y - half * 0.5} ${marker.x},${marker.y - half} ${marker.x + half * 0.85},${marker.y - half * 0.5} ${marker.x + half * 0.85},${marker.y + half * 0.5} ${marker.x},${marker.y + half} ${marker.x - half * 0.85},${marker.y + half * 0.5}`
+          : '';
+    const shape = marker.shape === 'rectangle'
+      ? <rect x={marker.x - half * 1.35} y={marker.y - half} width={size * 1.35} height={size} rx="0.8" />
+      : marker.shape === 'square'
+        ? <rect x={marker.x - half} y={marker.y - half} width={size} height={size} rx="0.8" />
+        : <polygon points={points} />;
+    return <g key={marker.id} className={selected ? 'selected landscape-coordinate-marker' : 'landscape-coordinate-marker'} onPointerDown={(event) => startCoordinateMarkerDrag(event, marker)} onPointerMove={(event) => moveCoordinateMarkerDrag(event, marker.id)} onPointerUp={endCoordinateMarkerDrag} onPointerCancel={endCoordinateMarkerDrag}>
+      {shape && cloneElement(shape, { fill: color, fillOpacity: '.25', stroke: color, strokeWidth: selected ? '.9' : '.55' })}
+    </g>;
+  };
 
   return <section className="landscape-board">
     <div className="landscape-board-head">
@@ -716,6 +780,7 @@ export default function LandscapePlan({
     >
       <svg className="landscape-freehand-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {[...drawings, ...(previewDrawing ? [previewDrawing] : [])].filter((drawing) => drawing.kind === 'stroke').map((drawing) => renderDrawingShape(drawing, drawing.id === 'preview'))}
+        {coordinateMarkers.map(renderCoordinateMarker)}
       </svg>
       {[...drawings, ...(previewDrawing ? [previewDrawing] : [])].filter((drawing) => drawing.kind === 'rectangle').map((drawing) => renderDrawingShape(drawing, drawing.id === 'preview'))}
       {customStamps.map((stamp) => {
@@ -745,9 +810,10 @@ export default function LandscapePlan({
         const wide = kind === 'road' || kind === 'turf' || kind === 'irrigation';
         const width = wide ? Math.max(kind === 'road' ? 110 : 70, Math.round(size * (kind === 'road' ? 2.8 : 1.8))) : size;
         const shape = item.landscapeShape && item.landscapeShape !== 'auto' ? item.landscapeShape : globalShape;
+        const itemIcon = item.landscapeIcon || (kind === 'plant' ? generatedPlantLandscapeIcon({ nameAr: item.name, scientificName: item.scientificName }) : item.image);
         const artStyle: CSSProperties = {
           width: quantity > 1 ? iconSize : width, height: quantity > 1 ? iconSize : size, borderRadius: shapeRadius[shape],
-          borderColor: kind === 'road' ? '#59605c' : kind === 'roundabout' ? '#b4c1ad' : item.landscapeIcon || item.image ? '#d9e1da' : '#3c7953',
+          borderColor: kind === 'road' ? '#59605c' : kind === 'roundabout' ? '#b4c1ad' : itemIcon ? '#d9e1da' : '#3c7953',
           color: kind === 'road' ? '#fff' : '#3c7953',
         };
         return positions.map((position, instanceIndex) => {
@@ -764,13 +830,13 @@ export default function LandscapePlan({
             aria-label={`${item.name.split(' / ')[0]}، أيقونة ${instanceIndex + 1} من ${quantity}`}
           >
             <div className={`landscape-node-art landscape-art-${shape} landscape-kind-${kind}`} style={artStyle}>
-              {item.landscapeIcon || item.image ? <img src={item.landscapeIcon || item.image} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : kind === 'plant' ? <TreePlanSymbol size={Math.max(24, iconSize - 4)} /> : <Icon size={kind === 'road' ? 24 : Math.max(18, Math.min(iconSize - 14, 42))} />}
+              {itemIcon ? <img src={itemIcon} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : kind === 'plant' ? <TreePlanSymbol size={Math.max(24, iconSize - 4)} /> : <Icon size={kind === 'road' ? 24 : Math.max(18, Math.min(iconSize - 14, 42))} />}
             </div>
           </div>;
         });
       })}
       {textNotes.map((note) => <div key={note.id} className={`landscape-text-note ${selectedTextNoteId === note.id ? 'selected' : ''}`} style={{ left: `${note.x}%`, top: `${note.y}%`, fontSize: note.fontSize }} role="button" tabIndex={0} aria-label={`نص: ${note.text}`} onPointerDown={(event) => startTextNoteDrag(event, note)} onPointerMove={(event) => moveTextNoteDrag(event, note.id)} onPointerUp={endTextNoteDrag} onPointerCancel={endTextNoteDrag}>{note.text}</div>)}
-    </div></div><aside className="landscape-plan-schedule" aria-label="جدول عناصر المخطط"><header className="landscape-schedule-heading"><div><small>LANDSCAPE SCHEDULE</small><strong>قائمة العناصر</strong></div><span>{scheduleItems.length} أصناف</span></header><div className="landscape-schedule-total"><span>إجمالي الوحدات</span><strong>{scheduleItems.reduce((total, item) => total + item.quantity, 0)}</strong></div><div className="landscape-schedule-scroll">{scheduleItems.length ? <table className="landscape-schedule-table"><colgroup><col className="landscape-schedule-name-col" /><col className="landscape-schedule-quantity-col" /><col className="landscape-schedule-icon-col" /></colgroup><thead><tr><th>الاسم</th><th>الكمية</th><th>الأيقونة</th></tr></thead><tbody>{scheduleItems.map((item) => { const Icon = iconFor(item.category); return <tr key={item.id}><td title={item.name.split(' / ')[0]}>{item.name.split(' / ')[0]}</td><td className="landscape-schedule-quantity">{item.quantity}</td><td><span className="landscape-table-icon">{item.landscapeIcon || item.image ? <img src={item.landscapeIcon || item.image} alt="" /> : <Icon size={19} />}</span></td></tr>; })}</tbody></table> : <div className="landscape-schedule-empty">أضف عنصرًا للمخطط ليظهر اسمه وكميته وأيقونته هنا.</div>}</div></aside></div> : <div className="landscape-table-scroll"><table ref={tableRef} className="landscape-items-table"><thead><tr><th>الاسم</th><th>الكمية</th><th>الأيقونة</th></tr></thead><tbody>{scheduleItems.length ? scheduleItems.map((item) => { const Icon = iconFor(item.category); return <tr key={item.id}><td>{item.name.split(' / ')[0]}</td><td>{item.quantity}</td><td><span className="landscape-table-icon">{item.landscapeIcon || item.image ? <img src={item.landscapeIcon || item.image} alt="" /> : <Icon size={19} />}</span></td></tr>; }) : <tr><td colSpan={3} className="landscape-table-empty">أضف عناصر إلى المخطط ليظهر الجدول هنا.</td></tr>}</tbody></table></div>}
+    </div></div><aside className="landscape-plan-schedule" aria-label="جدول عناصر المخطط"><header className="landscape-schedule-heading"><div><small>LANDSCAPE SCHEDULE</small><strong>قائمة العناصر</strong></div><span>{scheduleItems.length} أصناف</span></header><div className="landscape-schedule-total"><span>إجمالي الوحدات</span><strong>{scheduleItems.reduce((total, item) => total + item.quantity, 0)}</strong></div><div className="landscape-schedule-scroll">{scheduleItems.length ? <table className="landscape-schedule-table"><colgroup><col className="landscape-schedule-name-col" /><col className="landscape-schedule-quantity-col" /><col className="landscape-schedule-icon-col" /></colgroup><thead><tr><th>الاسم</th><th>الكمية</th><th>الأيقونة</th></tr></thead><tbody>{scheduleItems.map((item) => { const Icon = iconFor(item.category); const itemIcon = item.landscapeIcon || (categoryStyle(item.category) === 'plant' ? generatedPlantLandscapeIcon({ nameAr: item.name, scientificName: item.scientificName }) : item.image); return <tr key={item.id}><td title={item.name.split(' / ')[0]}>{item.name.split(' / ')[0]}</td><td className="landscape-schedule-quantity">{item.quantity}</td><td><span className="landscape-table-icon">{itemIcon ? <img src={itemIcon} alt="" /> : <Icon size={19} />}</span></td></tr>; })}</tbody></table> : <div className="landscape-schedule-empty">أضف عنصرًا للمخطط ليظهر اسمه وكميته وأيقونته هنا.</div>}</div></aside></div> : <div className="landscape-table-scroll"><table ref={tableRef} className="landscape-items-table"><thead><tr><th>الاسم</th><th>الكمية</th><th>الأيقونة</th></tr></thead><tbody>{scheduleItems.length ? scheduleItems.map((item) => { const Icon = iconFor(item.category); const itemIcon = item.landscapeIcon || (categoryStyle(item.category) === 'plant' ? generatedPlantLandscapeIcon({ nameAr: item.name, scientificName: item.scientificName }) : item.image); return <tr key={item.id}><td>{item.name.split(' / ')[0]}</td><td>{item.quantity}</td><td><span className="landscape-table-icon">{itemIcon ? <img src={itemIcon} alt="" /> : <Icon size={19} />}</span></td></tr>; }) : <tr><td colSpan={3} className="landscape-table-empty">أضف عناصر إلى المخطط ليظهر الجدول هنا.</td></tr>}</tbody></table></div>}
     <div className={`landscape-ai-drawer ${isAiChatOpen ? 'is-open' : ''}`} aria-hidden={!isAiChatOpen}>
       {isAiChatOpen && <button type="button" className="landscape-ai-backdrop" aria-label="إغلاق مساعد AI" onClick={() => setAiChatVisibility(false)} />}
       <aside className="landscape-ai-drawer-panel" aria-label="مساعد مخطط Landscape" aria-modal={isAiChatOpen} role="dialog">
@@ -814,6 +880,14 @@ export default function LandscapePlan({
         <label>سماكة الخط <b>{selectedDrawing.strokeWidth}px</b><input type="range" min="1" max="12" value={selectedDrawing.strokeWidth} onChange={(event) => updateDrawing(selectedDrawing.id, { strokeWidth: Number(event.target.value) })} /></label>
       </>}
       <button type="button" onClick={removeSelectedDrawing}><Trash2 size={13} />حذف الرسم المحدد</button>
+    </div>}
+    {viewMode === 'plan' && selectedCoordinateMarker && <div className="landscape-object-properties">
+      <div><strong>شكل إحداثيات: {selectedCoordinateMarker.shape}</strong><small>اسحبه داخل المخطط أو عدّل خصائصه</small></div>
+      <label>الموضع X <b>{selectedCoordinateMarker.x.toFixed(1)}%</b><input type="range" min="0" max="100" step="0.5" value={selectedCoordinateMarker.x} onChange={(event) => updateCoordinateMarker(selectedCoordinateMarker.id, { x: Number(event.target.value) })} /></label>
+      <label>الموضع Y <b>{selectedCoordinateMarker.y.toFixed(1)}%</b><input type="range" min="0" max="100" step="0.5" value={selectedCoordinateMarker.y} onChange={(event) => updateCoordinateMarker(selectedCoordinateMarker.id, { y: Number(event.target.value) })} /></label>
+      <label>حجم الشكل <b>{(selectedCoordinateMarker.size ?? 7).toFixed(1)}%</b><input type="range" min="2" max="24" step="0.5" value={selectedCoordinateMarker.size ?? 7} onChange={(event) => updateCoordinateMarker(selectedCoordinateMarker.id, { size: Number(event.target.value) })} /></label>
+      <label>لون الشكل <input type="color" value={selectedCoordinateMarker.color ?? '#c7779c'} onChange={(event) => updateCoordinateMarker(selectedCoordinateMarker.id, { color: event.target.value })} /></label>
+      <button type="button" onClick={removeSelectedCoordinateMarker}><Trash2 size={13} />حذف الشكل المحدد</button>
     </div>}
 
 
