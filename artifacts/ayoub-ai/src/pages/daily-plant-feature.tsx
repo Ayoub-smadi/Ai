@@ -66,6 +66,42 @@ function getDailyPlant(plants: ManagedPlant[], day: string): ManagedPlant | null
   return rotation[index];
 }
 
+function normalizeCareText(value: string): string {
+  return value.toLocaleLowerCase().replace(/[()،؛:—–-]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+const CARE_NAME_STOP_WORDS = new Set(['autumn', 'spring', 'summer', 'winter', 'ornamental', 'flowering', 'tropical', 'trees', 'plants', 'improved', 'variety', 'all']);
+
+function careNameParts(value: string): string[] {
+  const normalized = normalizeCareText(value);
+  const words = normalized.split(/\s+/);
+  const firstWord = words[0];
+  const aliases = words.length > 1 && !CARE_NAME_STOP_WORDS.has(firstWord) ? [firstWord] : [];
+  return [normalized, ...aliases].filter((part) => part.length >= 5);
+}
+
+function isCareProfileCompatible(plant: ManagedPlant, profile: typeof plantHomepageCareByProfileId[string], allPlants: ManagedPlant[]): boolean {
+  const profileText = normalizeCareText([
+    profile.plantingSeasonAr,
+    profile.plantingSeasonEn,
+    profile.preferredClimateAr,
+    profile.preferredClimateEn,
+    profile.soilTypeAr,
+    profile.soilTypeEn,
+    ...profile.sources.flatMap((source) => [source.title, source.url]),
+  ].join(' '));
+  const currentNames = [plant.nameAr, plant.nameEn, plant.scientificName]
+    .filter((name): name is string => Boolean(name && name.trim()))
+    .flatMap(careNameParts);
+  const otherPlantNames = allPlants
+    .filter((candidate) => candidate.id !== plant.id)
+    .flatMap((candidate) => [candidate.nameAr, candidate.nameEn, candidate.scientificName])
+    .filter((name): name is string => Boolean(name && name.trim()))
+    .flatMap(careNameParts)
+    .filter((name) => !currentNames.includes(name));
+  return !otherPlantNames.some((name) => profileText.includes(name));
+}
+
 function resolveImageUrl(image: string): string {
   if (/^(https?:|data:|blob:)/i.test(image)) return image;
   if (image.startsWith('/api/images/')) {
@@ -104,7 +140,8 @@ export default function DailyPlantFeature({ lang }: { lang: Language }) {
   const dateLabel = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-JO' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${today}T12:00:00`));
   const arabic = lang === 'ar';
   const careProfileId = plant ? plantHomepageCareProfileIdByPlantId[plant.id] : undefined;
-  const careFields = careProfileId ? plantHomepageCareByProfileId[careProfileId] : undefined;
+  const candidateCareFields = careProfileId ? plantHomepageCareByProfileId[careProfileId] : undefined;
+  const careFields = plant && candidateCareFields && isCareProfileCompatible(plant, candidateCareFields, plants) ? candidateCareFields : undefined;
   const fallbackCare = arabic ? FALLBACK_CARE.ar : FALLBACK_CARE.en;
   const plantingSeason = (arabic ? plant?.plantingSeasonAr : plant?.plantingSeasonEn)?.trim() || careFields?.[arabic ? 'plantingSeasonAr' : 'plantingSeasonEn'] || fallbackCare.plantingSeason;
   const preferredClimate = (arabic ? plant?.preferredClimateAr : plant?.preferredClimateEn)?.trim() || careFields?.[arabic ? 'preferredClimateAr' : 'preferredClimateEn'] || fallbackCare.climate;

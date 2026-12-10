@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { ArrowRight, Box, Search, Sparkles, Trash2, TreePine } from 'lucide-react';
-import { Link, useLocation } from 'wouter';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Crosshair, Search, Sparkles, Trash2, TreePine } from 'lucide-react';
+import { Link } from 'wouter';
 import { getManagedPlants, type ManagedPlant } from '@/data/managed-plants';
 import LandscapePlan, {
   type LandscapeAiPlant,
+  type LandscapeCoordinateShape,
   type LandscapeDrawing,
   type LandscapeGlobalShape,
   type LandscapePoint,
   type LandscapeQuote,
   type LandscapeQuoteItem,
 } from '@/pages/landscape-plan';
+import { plantLandscapeIcon } from '@/data/plant-landscape-icons';
 import { userStorageKey } from '@/lib/user-account';
 import './landscape-editor-unified.css';
 
@@ -115,12 +117,12 @@ function readSavedPlan(): LandscapeQuote {
 }
 
 export default function LandscapeEditorPage() {
-  const [, setLocation] = useLocation();
   const [plan, setPlan] = useState<LandscapeQuote>(readSavedPlan);
   const [saveError, setSaveError] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
   const [plants] = useState<ManagedPlant[]>(getManagedPlants);
   const [search, setSearch] = useState('');
+  const [coordinateShape, setCoordinateShape] = useState<LandscapeCoordinateShape>('diamond');
   const filteredPlants = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('ar');
     return plants.filter((plant) => `${plant.nameAr} ${plant.nameEn} ${plant.scientificName}`.toLocaleLowerCase('ar').includes(query));
@@ -150,7 +152,7 @@ export default function LandscapeEditorPage() {
       quantity: 1,
       scientificName: plant.scientificName,
       image: plant.image,
-      landscapeIcon: plant.landscapeIcon,
+      landscapeIcon: plantLandscapeIcon(plant),
       landscapeAdded: true,
       landscapeX: point.x,
       landscapeY: point.y,
@@ -191,7 +193,7 @@ export default function LandscapeEditorPage() {
         quantity: safeQuantity,
         scientificName: plant.scientificName,
         image: plant.image,
-        landscapeIcon: plant.landscapeIcon,
+        landscapeIcon: plantLandscapeIcon(plant),
         landscapeAdded: true,
         landscapeX: safePositions[0].x,
         landscapeY: safePositions[0].y,
@@ -211,7 +213,7 @@ export default function LandscapeEditorPage() {
       category: plant.categoryAr || 'نباتات',
       scientificName: plant.scientificName,
       image: plant.image,
-      landscapeIcon: plant.landscapeIcon,
+      landscapeIcon: plantLandscapeIcon(plant),
     })), [plants]);
 
   const updateItem = (id: string, patch: Partial<LandscapeQuoteItem>) => {
@@ -230,11 +232,24 @@ export default function LandscapeEditorPage() {
     }));
   };
   const clearPlan = () => {
-    setPlan((current) => ({ ...current, items: [], landscapeDrawings: [], landscapeAnnotations: [], landscapeCustomStamps: [], landscapeTextNotes: [], landscapeShowGrid: true }));
+    setPlan((current) => ({ ...current, items: [], landscapeDrawings: [], landscapeCoordinateMarkers: [], landscapeAnnotations: [], landscapeCustomStamps: [], landscapeTextNotes: [], landscapeShowGrid: true }));
   };
-  const convertDesignTo3D = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    setLocation('/landscape-3d?convert=1');
+  const updateCoordinate = (key: 'x' | 'y', value: string) => {
+    const numericValue = value.trim() === '' ? undefined : Number(value);
+    setPlan((current) => ({
+      ...current,
+      landscapeCoordinates: {
+        ...current.landscapeCoordinates,
+        [key]: numericValue === undefined || !Number.isFinite(numericValue) ? undefined : numericValue,
+      },
+    }));
+  };
+  const addCoordinateShape = () => {
+    const x = plan.landscapeCoordinates?.x;
+    const y = plan.landscapeCoordinates?.y;
+    if (x === undefined || y === undefined || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    const marker = { id: `coordinate-marker-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)), shape: coordinateShape, size: 8, color: '#c7779c' };
+    setPlan((current) => ({ ...current, landscapeCoordinateMarkers: [...(current.landscapeCoordinateMarkers ?? []), marker] }));
   };
 
   return <main className="landscape-studio-page" dir="rtl">
@@ -246,7 +261,13 @@ export default function LandscapeEditorPage() {
         <p>ابدأ من لوحة بيضاء، وارسم حدود الأرض والعناصر بنفسك. تحفظ تغييراتك تلقائيًا.</p>
       </div>
       <div className="landscape-studio-header-actions">
-        <Link className="landscape-studio-3d-button" href="/landscape-3d?convert=1" onClick={convertDesignTo3D}><Box size={15} /><span>تحويل التصميم إلى 3D</span><small>نفس مخططك وألوانه داخل مشهد قابل للمشي</small></Link>
+        <div className="landscape-studio-coordinates" aria-label="إحداثيات المخطط">
+          <div className="landscape-studio-coordinates-title"><Crosshair size={15} /><span>إحداثيات المخطط</span><small>تُحفظ مع التصميم</small></div>
+          <label><span>إحداثي X</span><input type="number" step="any" inputMode="decimal" placeholder="0.00" value={plan.landscapeCoordinates?.x ?? ''} onChange={(event) => updateCoordinate('x', event.target.value)} /></label>
+          <label><span>إحداثي Y</span><input type="number" step="any" inputMode="decimal" placeholder="0.00" value={plan.landscapeCoordinates?.y ?? ''} onChange={(event) => updateCoordinate('y', event.target.value)} /></label>
+          <label><span>شكل العنصر</span><select value={coordinateShape} onChange={(event) => setCoordinateShape(event.target.value as LandscapeCoordinateShape)}><option value="diamond">معين</option><option value="triangle">مثلث</option><option value="rectangle">مستطيل</option><option value="square">مربع</option><option value="hexagon">سداسي</option></select></label>
+          <button type="button" className="landscape-coordinate-add" onClick={addCoordinateShape} disabled={plan.landscapeCoordinates?.x === undefined || plan.landscapeCoordinates?.y === undefined}>إضافة الشكل للمخطط</button>
+        </div>
         <button type="button" className="landscape-studio-ai-button" aria-expanded={aiChatOpen} onClick={() => setAiChatOpen((open) => !open)}><Sparkles size={14} />مساعد AI</button>
         <button type="button" onClick={clearPlan}><Trash2 size={14} />مسح المخطط</button>
       </div>
@@ -261,7 +282,7 @@ export default function LandscapeEditorPage() {
         <label className="landscape-studio-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث عن نبتة أو اسم علمي..." /></label>
         <div className="landscape-studio-plant-list">
           {filteredPlants.map((plant) => <button type="button" className="landscape-studio-plant" key={plant.id} onClick={() => addPlant(plant)}>
-            <span className="landscape-studio-plant-image">{plant.landscapeIcon || plant.image ? <img src={plant.landscapeIcon || plant.image} alt="" /> : <TreePine size={20} />}</span>
+            <span className="landscape-studio-plant-image"><img src={plantLandscapeIcon(plant)} alt="" /></span>
             <span className="landscape-studio-plant-names"><strong>{plant.nameAr || plant.nameEn}</strong><small>{plant.nameEn || plant.scientificName}</small></span>
             <span className="landscape-studio-add">+</span>
           </button>)}
@@ -276,6 +297,7 @@ export default function LandscapeEditorPage() {
           onGlobalSettingsChange={updateGlobalSettings}
           onAnnotationsChange={(landscapeAnnotations) => setPlan((current) => ({ ...current, landscapeAnnotations }))}
           onDrawingsChange={(landscapeDrawings: LandscapeDrawing[]) => setPlan((current) => ({ ...current, landscapeDrawings }))}
+          onCoordinateMarkersChange={(landscapeCoordinateMarkers) => setPlan((current) => ({ ...current, landscapeCoordinateMarkers }))}
           onGridChange={(landscapeShowGrid) => setPlan((current) => ({ ...current, landscapeShowGrid }))}
           onCustomToolsChange={(landscapeCustomTools) => setPlan((current) => ({ ...current, landscapeCustomTools }))}
           onCustomStampsChange={(landscapeCustomStamps) => setPlan((current) => ({ ...current, landscapeCustomStamps }))}

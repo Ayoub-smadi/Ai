@@ -223,7 +223,7 @@ Coordinates x and y are percentages from 0 to 100; rectangle width/height 1.2 to
   try {
     const openai = new OpenAI({ apiKey });
     const completion = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || process.env.LANDSCAPE_OPENAI_MODEL || "gpt-4o-mini",
+      model: process.env.OPENAI_MODEL || process.env.LANDSCAPE_OPENAI_MODEL || "gpt-6-luna",
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },

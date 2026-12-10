@@ -117,9 +117,9 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
   }
 
   if (context === "irrigation-plan") {
-    // The default gpt-4o-mini model supports image input. Set this flag to false to disable
-    // image-based irrigation analysis explicitly when a text-only model is configured.
-    if (process.env.IRRIGATION_VISION_ENABLED === "false") {
+    // Catalog verification did not confirm vision support for the configured models.
+    // Keep this route closed until an explicitly supported vision model is configured.
+    if (process.env.IRRIGATION_VISION_ENABLED !== "true") {
       res.status(503).json({ error: "AI_VISION_UNAVAILABLE" });
       return;
     }
@@ -134,7 +134,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     try {
       const client = new OpenAI({ apiKey, timeout: 45_000, maxRetries: 1 });
       const completion = await client.chat.completions.create({
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        model: process.env.OPENAI_MODEL || "gpt-6-luna",
         max_completion_tokens: 3200,
         messages: [
           { role: "system", content: systemPrompt },
@@ -191,7 +191,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
   try {
     const client = new OpenAI({ apiKey, timeout: 45_000, maxRetries: 1 });
     const completion = await client.chat.completions.create({
-      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+      model: process.env.OPENAI_MODEL || "gpt-6-luna",
       max_completion_tokens: 1200,
       messages: [
         { role: "system", content: systemPrompt },
