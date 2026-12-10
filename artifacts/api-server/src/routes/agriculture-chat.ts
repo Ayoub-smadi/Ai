@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
-import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
+import { AI_BILLING_ENABLED, accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 
 const router: IRouter = Router();
 const requestSchema = z.object({
@@ -103,12 +103,12 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     return;
   }
   const subscriptionActive = await hasActiveSubscription(accountKey);
-  if (context === "landscape-editor" || context === "irrigation-plan") {
+  if (AI_BILLING_ENABLED && (context === "landscape-editor" || context === "irrigation-plan")) {
     if (!subscriptionActive) {
       res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: context === "landscape-editor" ? "landscape" : "irrigation" });
       return;
     }
-  } else if (!subscriptionActive) {
+  } else if (AI_BILLING_ENABLED && !subscriptionActive) {
     const usage = await consumeFreeUse(accountKey, "chat");
     if (!usage.allowed) {
       res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "chat", used: usage.used, limit: usage.limit });
@@ -205,7 +205,19 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
       return;
     }
     res.json(responseSchema.parse({ reply }));
-  } catch {
+  } catch (error) {
+    const errorStatus = typeof error === "object" && error !== null && "status" in error
+      ? (error as { status?: unknown }).status
+      : undefined;
+    req.log.error({
+      requestId: req.id,
+      errorName: error instanceof Error ? error.name : "unknown",
+      errorStatus,
+    }, "Agriculture AI request failed");
+    if (errorStatus === 429) {
+      res.status(429).json({ error: "AI_PROVIDER_RATE_LIMITED" });
+      return;
+    }
     res.status(502).json({ error: "AI_REQUEST_FAILED" });
   }
 });

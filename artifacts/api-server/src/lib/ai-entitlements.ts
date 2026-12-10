@@ -3,6 +3,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { aiUsageTable, db, subscriptionEntitlementsTable } from "@workspace/db";
 
 export const FREE_LIMITS = { chat: 3, plantAnalysis: 1 } as const;
+// AI remains open for testing until billing is explicitly enabled.
+export const AI_BILLING_ENABLED = process.env.AI_BILLING_ENABLED === "true";
 export type FreeFeature = keyof typeof FREE_LIMITS;
 
 export function accountKeyFrom(value: unknown): string | null {
@@ -53,7 +55,7 @@ export async function getEntitlementStatus(accountKey: string) {
       chat: { used: chatUsed, limit: FREE_LIMITS.chat, remaining: Math.max(0, FREE_LIMITS.chat - chatUsed) },
       plantAnalysis: { used: plantUsed, limit: FREE_LIMITS.plantAnalysis, remaining: Math.max(0, FREE_LIMITS.plantAnalysis - plantUsed) },
     },
-    paidFeatures: { landscapeAi: isActive, irrigationAi: isActive },
+    paidFeatures: { landscapeAi: AI_BILLING_ENABLED ? isActive : true, irrigationAi: AI_BILLING_ENABLED ? isActive : true },
   };
 }
 

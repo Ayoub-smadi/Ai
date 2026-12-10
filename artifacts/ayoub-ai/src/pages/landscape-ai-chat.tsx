@@ -206,7 +206,6 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
     const message = draft.trim();
     if (!configured || !message || busy) return;
     if (!account) { setRequestError('سجّل الدخول برقم الهاتف قبل استخدام AI.'); return; }
-    if (entitlement && !entitlement.subscription.active) { setPaywallOpen(true); return; }
     setDraft('');
     setRequestError('');
     setMessages((current) => [...current, { role: 'user', content: message }]);

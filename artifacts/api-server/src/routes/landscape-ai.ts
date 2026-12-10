@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
-import { accountKeyFrom, hasActiveSubscription } from "../lib/ai-entitlements";
+import { AI_BILLING_ENABLED, accountKeyFrom, hasActiveSubscription } from "../lib/ai-entitlements";
 
 const pointSchema = z.object({
   x: z.number().min(0).max(100),
@@ -168,7 +168,7 @@ router.post("/landscape-ai/generate", async (req, res): Promise<void> => {
     res.status(401).json({ error: "ACCOUNT_REQUIRED" });
     return;
   }
-  if (!(await hasActiveSubscription(accountKey))) {
+  if (AI_BILLING_ENABLED && !(await hasActiveSubscription(accountKey))) {
     res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "landscape" });
     return;
   }

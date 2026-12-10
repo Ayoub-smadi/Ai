@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
 import { AUTHORITATIVE_PLANTS } from "../data/plant-catalog";
-import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
+import { AI_BILLING_ENABLED, accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 
 const requestSchema = z.object({
   accountId: z.string().max(128),
@@ -120,7 +120,7 @@ router.post("/plant-advisor/analyze-soil", async (req, res): Promise<void> => {
     res.status(401).json({ error: "ACCOUNT_REQUIRED" });
     return;
   }
-  if (!(await hasActiveSubscription(accountKey))) {
+  if (AI_BILLING_ENABLED && !(await hasActiveSubscription(accountKey))) {
     const usage = await consumeFreeUse(accountKey, "plantAnalysis");
     if (!usage.allowed) {
       res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "plant", used: usage.used, limit: usage.limit });
@@ -223,7 +223,7 @@ router.post("/plant-advisor/analyze-plant", async (req, res): Promise<void> => {
   if (!parsed.success) { res.status(400).json({ error: "INVALID_REQUEST" }); return; }
   const accountKey = accountKeyFrom(parsed.data.accountId);
   if (!accountKey) { res.status(401).json({ error: "ACCOUNT_REQUIRED" }); return; }
-  if (!(await hasActiveSubscription(accountKey))) {
+  if (AI_BILLING_ENABLED && !(await hasActiveSubscription(accountKey))) {
     const usage = await consumeFreeUse(accountKey, "plantAnalysis");
     if (!usage.allowed) {
       res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "plant", used: usage.used, limit: usage.limit });

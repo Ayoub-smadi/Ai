@@ -1039,7 +1039,6 @@ function AiChatPage() {
     const text = message.trim();
     if (!text || busy) return;
     if (!account) { setLocation(`/sign-in?next=${encodeURIComponent('/chat')}`); return; }
-    if (entitlement && !entitlement.subscription.active && entitlement.usage.chat.remaining === 0) { setPaywallFeature('chat'); return; }
     setMessage('');
     setError('');
     setMessages((current) => [...current, { role: 'user', text }]);
@@ -1057,11 +1056,12 @@ function AiChatPage() {
         void fetchAiEntitlements(account.id).then(setEntitlement).catch(() => undefined);
         return;
       }
+      if (response.status === 429 && data?.error === 'AI_PROVIDER_RATE_LIMITED') throw new Error('AI_PROVIDER_RATE_LIMITED');
       if (!response.ok || !data?.reply) throw new Error(data?.error || 'AI_REQUEST_FAILED');
       setMessages((current) => [...current, { role: 'assistant', text: data.reply! }]);
       void fetchAiEntitlements(account.id).then(setEntitlement).catch(() => undefined);
     } catch (requestError) {
-      setError(requestError instanceof Error && requestError.message === 'AI_NOT_CONFIGURED' ? 'المساعد الزراعي غير مفعّل على الخادم بعد.' : 'تعذر الاتصال بالمساعد الزراعي الآن. حاول مرة أخرى.');
+      setError(requestError instanceof Error && requestError.message === 'AI_NOT_CONFIGURED' ? 'المساعد الزراعي غير مفعّل على الخادم بعد.' : requestError instanceof Error && requestError.message === 'AI_PROVIDER_RATE_LIMITED' ? 'وصل حساب OpenAI إلى حد الاستخدام أو لا يوجد رصيد كافٍ. راجع Usage وBilling في OpenAI ثم حاول مرة أخرى.' : 'تعذر الاتصال بالمساعد الزراعي الآن. حاول مرة أخرى.');
     } finally {
       setBusy(false);
     }
