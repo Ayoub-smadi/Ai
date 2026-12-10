@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Search, Sparkles, Trash2, TreePine } from 'lucide-react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ArrowRight, ImagePlus, Plus, Search, Sparkles, Trash2, TreePine } from 'lucide-react';
 import { Link } from 'wouter';
 import { getManagedPlants, type ManagedPlant } from '@/data/managed-plants';
 import LandscapePlan, {
@@ -16,6 +16,7 @@ import './landscape-editor-unified.css';
 
 const STORAGE_KEY = 'qadri-site-plan-v1';
 const CUSTOM_TOOLS_STORAGE_KEY = 'qadri-landscape-custom-tools-v1';
+const CUSTOM_PLANTS_STORAGE_KEY = 'qadri-landscape-custom-plants-v1';
 const scopedKey = (key: string) => userStorageKey(key);
 type LegacyPlanItem = {
   id?: string;
@@ -42,6 +43,15 @@ const emptyPlan = (): LandscapeQuote => ({
   landscapeShowGrid: true,
 });
 const pointFor = (index: number) => ({ x: 34 + (index % 4) * 11, y: 35 + (Math.floor(index / 4) % 4) * 11 });
+const readCustomPlants = (): ManagedPlant[] => {
+  if (typeof window === 'undefined') return [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(scopedKey(CUSTOM_PLANTS_STORAGE_KEY)) || '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+};
 
 function migrateLegacyPlan(value: unknown): LandscapeQuote {
   if (!Array.isArray(value)) return emptyPlan();
@@ -119,8 +129,13 @@ export default function LandscapeEditorPage() {
   const [plan, setPlan] = useState<LandscapeQuote>(readSavedPlan);
   const [saveError, setSaveError] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
-  const [plants] = useState<ManagedPlant[]>(getManagedPlants);
+  const [plants, setPlants] = useState<ManagedPlant[]>(() => [...getManagedPlants(), ...readCustomPlants()]);
   const [search, setSearch] = useState('');
+  const [showCustomPlantForm, setShowCustomPlantForm] = useState(false);
+  const [customPlantName, setCustomPlantName] = useState('');
+  const [customPlantScientificName, setCustomPlantScientificName] = useState('');
+  const [customPlantImage, setCustomPlantImage] = useState('');
+  const [customPlantError, setCustomPlantError] = useState('');
   const filteredPlants = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('ar');
     return plants.filter((plant) => `${plant.nameAr} ${plant.nameEn} ${plant.scientificName}`.toLocaleLowerCase('ar').includes(query));
@@ -158,6 +173,43 @@ export default function LandscapeEditorPage() {
       landscapeShape: shape,
     };
     setPlan((current) => ({ ...current, items: [...current.items, item] }));
+  };
+
+  const handleCustomPlantImage = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setCustomPlantImage(typeof reader.result === 'string' ? reader.result : '');
+    reader.readAsDataURL(file);
+  };
+
+  const saveCustomPlant = () => {
+    if (!customPlantName.trim() || !customPlantScientificName.trim() || !customPlantImage) {
+      setCustomPlantError('أدخل اسم النبتة والاسم العلمي واختر صورة الأيقونة.');
+      return;
+    }
+    const plant: ManagedPlant = {
+      id: `custom-${Date.now()}`,
+      nameAr: customPlantName.trim(),
+      nameEn: customPlantName.trim(),
+      scientificName: customPlantScientificName.trim(),
+      image: customPlantImage,
+      landscapeIcon: customPlantImage,
+      categoryId: 'custom',
+      categoryAr: 'نباتات مخصصة',
+      categoryEn: 'Custom plants',
+      descriptionAr: 'نبات مضاف من المستخدم.',
+      descriptionEn: 'User-added plant.',
+      source: 'plant',
+    };
+    const customPlants = [...readCustomPlants(), plant];
+    localStorage.setItem(scopedKey(CUSTOM_PLANTS_STORAGE_KEY), JSON.stringify(customPlants));
+    setPlants((current) => [...current, plant]);
+    setCustomPlantName('');
+    setCustomPlantScientificName('');
+    setCustomPlantImage('');
+    setCustomPlantError('');
+    setShowCustomPlantForm(false);
   };
 
   const addAiPlant = (plantId: string, quantity: number, positions: LandscapePoint[], size?: number) => {
@@ -254,6 +306,15 @@ export default function LandscapeEditorPage() {
           <div><span className="eyebrow">PLANT LIBRARY</span><h2>أيقونات النباتات</h2><small>اضغط إضافة ثم حرّك الأيقونة على اللوحة.</small></div>
         </div>
         <label className="landscape-studio-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث عن نبتة أو اسم علمي..." /></label>
+        <button type="button" className="landscape-custom-plant-toggle" onClick={() => { setShowCustomPlantForm((value) => !value); setCustomPlantError(''); }}><ImagePlus size={16} /> إضافة أيقونة نبات</button>
+        {showCustomPlantForm && <div className="landscape-custom-plant-form">
+          <label>اسم النبتة<input value={customPlantName} onChange={(event) => setCustomPlantName(event.target.value)} placeholder="مثال: ورد جوري" /></label>
+          <label>الاسم العلمي<input value={customPlantScientificName} onChange={(event) => setCustomPlantScientificName(event.target.value)} placeholder="مثال: Rosa damascena" /></label>
+          <label className="landscape-custom-plant-file">صورة الأيقونة<input type="file" accept="image/*" onChange={handleCustomPlantImage} /></label>
+          {customPlantImage && <img className="landscape-custom-plant-preview" src={customPlantImage} alt="معاينة الأيقونة" />}
+          {customPlantError && <p className="landscape-custom-plant-error">{customPlantError}</p>}
+          <div className="landscape-custom-plant-actions"><button type="button" onClick={saveCustomPlant}><Plus size={14} /> حفظ وإضافة</button><button type="button" className="secondary" onClick={() => setShowCustomPlantForm(false)}>إلغاء</button></div>
+        </div>}
         <div className="landscape-studio-plant-list">
           {filteredPlants.map((plant) => <button type="button" className="landscape-studio-plant" key={plant.id} onClick={() => addPlant(plant)}>
             <span className="landscape-studio-plant-image"><img src={plantLandscapeIcon(plant)} alt="" /></span>
