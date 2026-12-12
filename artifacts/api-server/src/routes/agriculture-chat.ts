@@ -48,8 +48,6 @@ const irrigationResultSchema = z.object({
 }).strict();
 
 const OUT_OF_SCOPE_REPLY = "هذا السؤال خارج نطاق خدماتي. أستطيع مساعدتك فقط في الزراعة والنباتات والري والتسميد وعلاج مشاكل النباتات وتصميم الحدائق.";
-const AGRICULTURE_TERMS = /زراعة|زراعي|نبات|شتل|شتلات|شجرة|أشجار|ورق|أوراق|ساق|جذر|جذور|تربة|تراب|ري|سقاية|ماء|تسميد|سماد|مبيد|مرض|آفة|حشرة|ذبول|اصفرار|زيتون|ليمون|حمضيات|ورد|حديقة|لاندسكيب|تنسيق|مشتل|محصول|بذور|غرس|تقلي[م]|زهر|فاكهة|خضار|عشب|نجيلة|soil|plant|tree|crop|farm|farming|agriculture|irrigation|fertilizer|pest|disease|garden|landscape|nursery|watering|pruning|seed/i;
-const GREETING = /^(مرحبا|مرحباً|اهلا|أهلا|السلام عليكم|شكرا|شكرًا|hello|hi|thanks|thank you)[!.،؟?\s]*$/i;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 12;
 const requestsByIp = new Map<string, { count: number; resetAt: number }>();
@@ -67,10 +65,6 @@ function isRateLimited(ip: string): boolean {
   if (window.count >= MAX_REQUESTS_PER_WINDOW) return true;
   window.count += 1;
   return false;
-}
-
-function isClearlyOutsideAgriculture(message: string): boolean {
-  return !GREETING.test(message) && !AGRICULTURE_TERMS.test(message);
 }
 
 async function loadTrainingKnowledge(): Promise<string> {
@@ -103,10 +97,6 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
   const { message, history = [], context = "chat", accountId, irrigationPlants } = parsed.data;
   if (context === "irrigation-plan" && !irrigationPlants) {
     res.status(400).json({ error: "IRRIGATION_PLANTS_REQUIRED" });
-    return;
-  }
-  if (isClearlyOutsideAgriculture(message)) {
-    res.json(responseSchema.parse({ reply: OUT_OF_SCOPE_REPLY }));
     return;
   }
   const ip = req.ip || req.socket.remoteAddress || "unknown";
@@ -211,7 +201,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     "لا تقدّم تشخيصاً قطعياً من صورة واحدة، ولا تذكر جرعات مبيدات خطرة دون ملصق المنتج أو فحص مهندس زراعي. نبّه إلى فحص التربة أو مراجعة مهندس عند الحاجة.",
     `صفحة الاستخدام الحالية: ${context}. في صفحة plant-treatment ركّز على قراءة العلامات الظاهرة في النبات، وفي plants ركّز على العناية والري، وفي landscape-editor ركّز على توزيع النباتات والعناصر في المخطط.`,
     trainingKnowledge
-      ? `معرفة صاحب الموقع المحفوظة في قاعدة التدريب (استخدمها عندما تكون مرتبطة بالسؤال، ولا تخترع حقائق غير موجودة فيها):\n${trainingKnowledge}`
+      ? `معرفة صاحب الموقع المحفوظة في قاعدة التدريب (إذا وجدت فيها جواباً مباشراً مرتبطاً بالسؤال، فاعتمده وأعطه بوضوح؛ وإذا لم تجد جواباً، أجب من معرفتك العامة. لا تخترع حقائق غير موجودة في المعرفة المحفوظة):\n${trainingKnowledge}`
       : "لا توجد معرفة إضافية محفوظة في قاعدة التدريب.",
   ].join("\n");
 
