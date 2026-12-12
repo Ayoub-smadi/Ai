@@ -64,16 +64,13 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      fetch('/api/landscape-ai/status', { signal: controller.signal }).then(async (response) => {
+    fetch('/api/landscape-ai/status', { signal: controller.signal })
+      .then(async (response) => {
         if (!response.ok) throw new Error('AI_STATUS_UNAVAILABLE');
         return response.json() as Promise<{ configured?: boolean }>;
-      }),
-      account ? fetchAiEntitlements(account.id, controller.signal) : Promise.reject(new Error('ACCOUNT_REQUIRED')),
-    ])
-      .then(([aiStatus, aiEntitlement]) => {
+      })
+      .then((aiStatus) => {
         setConfigured(aiStatus.configured === true);
-        setEntitlement(aiEntitlement);
         setStatusError(false);
       })
       .catch((error: unknown) => {
@@ -82,6 +79,11 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
         setStatusError(true);
       })
       .finally(() => setStatusLoading(false));
+    if (account) {
+      fetchAiEntitlements(account.id, controller.signal)
+        .then(setEntitlement)
+        .catch(() => undefined);
+    }
     return () => controller.abort();
   }, [account?.id]);
 
