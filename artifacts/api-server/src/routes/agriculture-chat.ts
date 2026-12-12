@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
+import { eq } from "drizzle-orm";
+import { clientStorageTable, db } from "@workspace/db";
 import { AI_BILLING_ENABLED, accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 
 const router: IRouter = Router();
@@ -69,6 +71,27 @@ function isRateLimited(ip: string): boolean {
 
 function isClearlyOutsideAgriculture(message: string): boolean {
   return !GREETING.test(message) && !AGRICULTURE_TERMS.test(message);
+}
+
+async function loadTrainingKnowledge(): Promise<string> {
+  try {
+    const rows = await db
+      .select({ value: clientStorageTable.storageValue })
+      .from(clientStorageTable)
+      .where(eq(clientStorageTable.scope, "training"));
+    const sources = rows.flatMap((row) => {
+      try {
+        const source = JSON.parse(row.value) as { name?: unknown; content?: unknown; usable?: unknown };
+        if (source.usable === false || typeof source.content !== "string" || !source.content.trim()) return [];
+        return [`المصدر: ${typeof source.name === "string" ? source.name : "مصدر معرفة"}\n${source.content.trim()}`];
+      } catch {
+        return [];
+      }
+    });
+    return sources.join("\n\n").slice(0, 120_000);
+  } catch {
+    return "";
+  }
 }
 
 router.post("/agriculture-chat", async (req, res): Promise<void> => {
@@ -177,6 +200,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     }
     return;
   }
+  const trainingKnowledge = await loadTrainingKnowledge();
   const systemPrompt = [
     "أنت المساعد الزراعي الرسمي لمؤسسة القادري الزراعية في الأردن.",
     "اختصاصك حصراً: النباتات والشتلات والأشجار والمحاصيل والتربة والري والسقاية والتسميد والآفات والأمراض النباتية والمشاتل وتنسيق الحدائق واللاندسكيب.",
@@ -186,6 +210,9 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     "أجب بالعربية عندما يكتب المستخدم بالعربية، وبالإنجليزية عندما يكتب بالإنجليزية. كن عملياً ومختصراً.",
     "لا تقدّم تشخيصاً قطعياً من صورة واحدة، ولا تذكر جرعات مبيدات خطرة دون ملصق المنتج أو فحص مهندس زراعي. نبّه إلى فحص التربة أو مراجعة مهندس عند الحاجة.",
     `صفحة الاستخدام الحالية: ${context}. في صفحة plant-treatment ركّز على قراءة العلامات الظاهرة في النبات، وفي plants ركّز على العناية والري، وفي landscape-editor ركّز على توزيع النباتات والعناصر في المخطط.`,
+    trainingKnowledge
+      ? `معرفة صاحب الموقع المحفوظة في قاعدة التدريب (استخدمها عندما تكون مرتبطة بالسؤال، ولا تخترع حقائق غير موجودة فيها):\n${trainingKnowledge}`
+      : "لا توجد معرفة إضافية محفوظة في قاعدة التدريب.",
   ].join("\n");
 
   try {
