@@ -3,15 +3,11 @@ import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, Download, Leaf, MapPin, Q
 import { Link, useRoute } from 'wouter';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  getPlantGuideRecords,
-  getPlantGuideSourceCount,
-  PLANT_GUIDE_STORAGE_KEY,
-  PLANT_GUIDE_UPDATED_EVENT,
   type PlantGuideRecord,
-  type PlantGuidePhoto,
   type PlantGuideReference,
   type PlantGuideRegion,
 } from '@/data/plant-guide-content';
+import { getManagedPlantCategories, getManagedPlants, MANAGED_PLANTS_STORAGE_KEY, type ManagedPlant } from '@/data/managed-plants';
 import './plant-guide-page.css';
 
 const basePath = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
@@ -25,47 +21,33 @@ type GuidePlant = Pick<PlantGuideRecord,
   'imageIsRepresentative' | 'imageNeedsReview' | 'reviewReason' | 'identityStatus' | 'documentationStatus' | 'identityNote' |
   'nativeDistribution' | 'cultivationRegions' | 'references' | 'imageStatus'>;
 
-const mapGuidePlant = (plant: PlantGuideRecord): GuidePlant => {
-  const references = plant.references || [];
-  const referenceIds = new Set(references.map((reference) => reference.id));
-  const hasCitedText = (text?: string) => {
-    if (!text?.trim()) return false;
-    const citedIds = [...text.matchAll(/\[(\d+)\]/g)].map((match) => match[1]);
-    return citedIds.length > 0 && citedIds.every((id) => referenceIds.has(id));
-  };
-  const identityVerified = plant.identityStatus === 'verified';
-  const supportedRegions = (regions: PlantGuideRegion[] = []) => regions.filter((region) =>
-    region.place.trim() && region.sourceIds.length > 0 && region.sourceIds.every((id) => referenceIds.has(id)));
-  return ({
-  id: plant.id,
-  nameAr: plant.nameAr,
-  nameEn: identityVerified ? plant.nameEn || '' : '',
-  scientificName: identityVerified ? plant.scientificName || '' : '',
-  descriptionAr: hasCitedText(plant.descriptionAr) ? plant.descriptionAr || '' : '',
-  descriptionEn: hasCitedText(plant.descriptionEn) ? plant.descriptionEn || '' : '',
-  classifications: plant.classifications,
-  image: plant.image,
-  imageIsRepresentative: plant.imageIsRepresentative,
-  imageNeedsReview: plant.imageNeedsReview,
-  reviewReason: plant.reviewReason,
-  identityStatus: plant.identityStatus || 'not_reviewed',
-  documentationStatus: plant.documentationStatus || 'not_reviewed',
-  identityNote: plant.identityNote || '',
-  nativeDistribution: supportedRegions(plant.nativeDistribution),
-  cultivationRegions: supportedRegions(plant.cultivationRegions),
-  references,
-  imageStatus: plant.imageStatus || 'not_reviewed',
-  });
-};
-
 function useCurrentPlants() {
-  const [plants, setPlants] = useState<GuidePlant[]>(() => getPlantGuideRecords().map(mapGuidePlant));
+  const mapManagedPlant = (plant: ManagedPlant): GuidePlant => ({
+    id: plant.id,
+    nameAr: plant.nameAr,
+    nameEn: plant.nameEn,
+    scientificName: plant.scientificName,
+    descriptionAr: plant.descriptionAr,
+    descriptionEn: plant.descriptionEn,
+    classifications: [{ mainCategoryAr: plant.categoryAr, subcategoryAr: plant.categoryAr }],
+    image: plant.image ? { imageUrl: plant.image } : null,
+    imageIsRepresentative: Boolean(plant.image),
+    imageNeedsReview: false,
+    identityStatus: 'verified',
+    documentationStatus: 'not_reviewed',
+    identityNote: '',
+    nativeDistribution: [],
+    cultivationRegions: [],
+    references: [],
+    imageStatus: plant.image ? 'admin_verified' : 'no_verified_image',
+  });
+  const [plants, setPlants] = useState<GuidePlant[]>(() => getManagedPlants().map(mapManagedPlant));
   useEffect(() => {
-    const refresh = () => setPlants(getPlantGuideRecords().map(mapGuidePlant));
-    const onStorage = (event: StorageEvent) => { if (!event.key || event.key === PLANT_GUIDE_STORAGE_KEY) refresh(); };
-    window.addEventListener(PLANT_GUIDE_UPDATED_EVENT, refresh);
+    const refresh = () => setPlants(getManagedPlants().map(mapManagedPlant));
+    const onStorage = (event: StorageEvent) => { if (!event.key || event.key === MANAGED_PLANTS_STORAGE_KEY) refresh(); };
+    window.addEventListener('qadri-managed-plants-updated', refresh);
     window.addEventListener('storage', onStorage);
-    return () => { window.removeEventListener(PLANT_GUIDE_UPDATED_EVENT, refresh); window.removeEventListener('storage', onStorage); };
+    return () => { window.removeEventListener('qadri-managed-plants-updated', refresh); window.removeEventListener('storage', onStorage); };
   }, []);
   return plants;
 }
@@ -151,8 +133,8 @@ export function PlantGuidePage() {
   const [subcategory, setSubcategory] = useState('all');
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
-    plants.forEach((plant) => [...new Set(plant.classifications.map((item) => item.mainCategoryAr))].forEach((name) => counts.set(name, (counts.get(name) || 0) + 1)));
-    return [...counts].map(([name, count]) => ({ name, count }));
+    plants.forEach((plant) => counts.set(plant.classifications[0]?.mainCategoryAr || '', (counts.get(plant.classifications[0]?.mainCategoryAr || '') || 0) + 1));
+    return getManagedPlantCategories().map((category) => ({ name: category.categoryAr, count: counts.get(category.categoryAr) || 0 }));
   }, [plants]);
   const subcategories = useMemo(() => [...new Set(plants.flatMap((plant) => plant.classifications
     .filter((item) => mainCategory === 'all' || item.mainCategoryAr === mainCategory)
@@ -175,7 +157,7 @@ export function PlantGuidePage() {
           <div className="plant-guide-kicker"><BookOpen size={14} /> دليل القادري للنباتات</div>
           <h1>دليل النباتات.<br /><span>بمراجع واضحة.</span></h1>
           <p>سجل نباتي ثنائي اللغة. تعرض كل بطاقة حالة التوثيق ومصادر الادعاءات؛ لا تُستبدل المعلومات الناقصة بتوصيات عامة أو تخمينات.</p>
-          <div className="plant-guide-list-stats"><span><strong>{plants.length}</strong> سجلًا نباتيًا</span><span><strong>{getPlantGuideSourceCount()}</strong> إدراجًا مصدرًا في القائمة الأصلية</span><span><ShieldCheck size={14} />المناطق موثقة لكل سجل</span></div>
+          <div className="plant-guide-list-stats"><span><strong>{plants.length}</strong> نبتة متاحة</span><span>من كتالوج عروض الأسعار</span><span><ShieldCheck size={14} />البيانات قابلة للإدارة من لوحة الأدمن</span></div>
         </div>
         <div className="plant-guide-list-hero-art" aria-hidden="true"><div className="guide-art-disc"><Leaf size={80} strokeWidth={0.9} /></div><span className="guide-art-label guide-art-label-top">FIELD NOTES / 01</span><span className="guide-art-label guide-art-label-bottom">SOURCE EVERY CLAIM</span><i className="guide-art-ring guide-art-ring-one" /><i className="guide-art-ring guide-art-ring-two" /></div>
       </div>
@@ -183,7 +165,7 @@ export function PlantGuidePage() {
 
     <section className="plant-guide-catalog-wrap">
       <div className="plant-guide-catalog-head">
-        <div><span className="plant-guide-kicker">كتالوج النباتات</span><h2>اكتشف نبتتك</h2><p>الأسماء الإنجليزية والعلمية والتصنيفات الأصلية قابلة للبحث؛ افتح السجل لمراجعة الأدلة والمراجع.</p></div>
+          <div><span className="plant-guide-kicker">كتالوج النباتات</span><h2>اكتشف نبتتك</h2><p>النباتات والأقسام نفسها الموجودة في صفحة طلب عرض السعر، مع معلوماتها وصورها المحدثة من الإدارة.</p></div>
         <label className="plant-guide-search"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو التصنيف…" aria-label="ابحث في النباتات" /><span>{filtered.length}</span>{search && <button type="button" onClick={() => setSearch('')} aria-label="مسح البحث"><X size={14} /></button>}</label>
       </div>
       <div className="plant-guide-category-pills"><button className={mainCategory === 'all' ? 'active' : ''} onClick={() => { setMainCategory('all'); setSubcategory('all'); }}>كل النباتات <span>{plants.length}</span></button>{categories.map((item) => <button key={item.name} className={mainCategory === item.name ? 'active' : ''} onClick={() => { setMainCategory(item.name); setSubcategory('all'); }}>{item.name}<span>{item.count}</span></button>)}</div>
@@ -199,7 +181,7 @@ export function PlantGuidePage() {
           {plant.image?.sourceUrl ? <a className="plant-guide-image-credit" href={plant.image.sourceUrl} target="_blank" rel="noreferrer">{plant.image.license || 'مصدر الصورة'}{plant.image.credit ? ` · ${plant.image.credit}` : ''}</a> : <span className="plant-guide-image-credit">لا توجد صورة معتمدة لهذا السجل</span>}
         </div>;
       })}</div> : <div className="plant-guide-empty"><Leaf size={26} /><h3>لم نعثر على نبتة بهذا الاسم</h3><p>جرّب البحث باسم أو قسم فرعي مختلف، أو أزل الفلاتر.</p><button onClick={() => { setSearch(''); setMainCategory('all'); setSubcategory('all'); }}>إظهار كل النباتات</button></div>}
-      <p className="plant-guide-climate-note"><ShieldCheck size={16} />التصنيفات من القائمة الأصلية. لا تُعرض المناطق أو نصائح العناية إلا إذا كانت مرتبطة بمراجع واضحة داخل سجل النبات. الصور غير المتحققة مخفية.</p>
+      <p className="plant-guide-climate-note"><ShieldCheck size={16} />هذا الكتالوج موحد مع النباتات الموجودة في /quotes. يمكن للمشرف إضافة النباتات والأقسام وتعديلها أو حذفها من /admin/plants.</p>
     </section>
   </main>;
 }

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ArrowLeft, ImagePlus, Leaf, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { Link } from 'wouter';
-import { getManagedPlants, MANAGED_PLANTS_STORAGE_KEY, saveManagedPlants, type ManagedPlant } from '@/data/managed-plants';
+import { getManagedPlantCategories, getManagedPlants, MANAGED_PLANTS_STORAGE_KEY, saveManagedPlantCategories, saveManagedPlants, type ManagedPlant, type ManagedPlantCategory } from '@/data/managed-plants';
 import { quoteCatalog } from '@/data/quote-catalog';
 import { moveAdminEntityToTrash } from '@/lib/admin-document-storage';
 import './managed-catalog-care.css';
@@ -23,6 +23,7 @@ function resolveCatalogImage(image: string): string {
 
 export default function ManagedCatalogPage() {
   const [plants, setPlants] = useState<ManagedPlant[]>(getManagedPlants);
+  const [categories, setCategories] = useState<ManagedPlantCategory[]>(getManagedPlantCategories);
   const [draft, setDraft] = useState<PlantDraft | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -31,11 +32,7 @@ export default function ManagedCatalogPage() {
   const [notice, setNotice] = useState('');
   const photoInput = useRef<HTMLInputElement>(null);
   const iconInput = useRef<HTMLInputElement>(null);
-  const categories = useMemo(() => {
-    const found = new Map<string, string>();
-    plants.forEach((plant) => found.set(plant.categoryId, plant.categoryAr || 'نباتات'));
-    return [...found.entries()].map(([id, nameAr]) => ({ id, nameAr }));
-  }, [plants]);
+  const categoryOptions = useMemo(() => categories.map((category) => ({ id: category.categoryId, nameAr: category.categoryAr })), [categories]);
   const filtered = plants.filter((plant) => (categoryFilter === 'all' || plant.categoryId === categoryFilter) && (!search.trim() || `${plant.nameAr} ${plant.nameEn} ${plant.scientificName} ${plant.categoryAr}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
 
   const persist = (next: ManagedPlant[]) => {
@@ -47,6 +44,12 @@ export default function ManagedCatalogPage() {
     } catch {
       setNotice('تعذر الحفظ: مساحة التخزين في المتصفح ممتلئة. استخدم صورًا أصغر أو انتظر ربط التخزين الدائم.');
     }
+  };
+  const persistCategories = (next: ManagedPlantCategory[]) => {
+    saveManagedPlantCategories(next);
+    setCategories(next);
+    window.dispatchEvent(new Event('qadri-managed-plants-updated'));
+    setNotice('تم حفظ تغييرات الأقسام في هذا المتصفح.');
   };
   const startNew = () => { setEditingId(null); setDraft(freshDraft()); setNotice(''); };
   const startEdit = (plant: ManagedPlant) => {
@@ -68,9 +71,31 @@ export default function ManagedCatalogPage() {
   const addCategory = () => {
     const name = newCategory.trim();
     if (!name || !draft) return;
-    const existing = categories.find((category) => category.nameAr === name);
-    setDraft({ ...draft, categoryId: existing?.id || `category-${newId()}`, categoryAr: name });
+    const existing = categories.find((category) => category.categoryAr === name);
+    if (existing) setDraft({ ...draft, categoryId: existing.categoryId, categoryAr: existing.categoryAr });
+    else {
+      const category = { categoryId: `category-${newId()}`, categoryAr: name, categoryEn: name, icon: 'leaf' as const, accent: '#557b67' };
+      persistCategories([...categories, category]);
+      setDraft({ ...draft, categoryId: category.categoryId, categoryAr: category.categoryAr });
+    }
     setNewCategory('');
+  };
+  const addStandaloneCategory = () => {
+    const name = newCategory.trim();
+    if (!name || categories.some((category) => category.categoryAr === name)) return;
+    persistCategories([...categories, { categoryId: `category-${newId()}`, categoryAr: name, categoryEn: name, icon: 'leaf', accent: '#557b67' }]);
+    setNewCategory('');
+  };
+  const renameCategory = (category: ManagedPlantCategory, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === category.categoryAr) return;
+    persistCategories(categories.map((item) => item.categoryId === category.categoryId ? { ...item, categoryAr: trimmed, categoryEn: trimmed } : item));
+    persist(plants.map((plant) => plant.categoryId === category.categoryId ? { ...plant, categoryAr: trimmed, categoryEn: trimmed } : plant));
+  };
+  const removeCategory = (category: ManagedPlantCategory) => {
+    if (plants.some((plant) => plant.categoryId === category.categoryId)) { setNotice('لا يمكن حذف قسم يحتوي نباتات. انقل نباتاته إلى قسم آخر أولًا.'); return; }
+    if (!window.confirm(`حذف القسم «${category.categoryAr}»؟`)) return;
+    persistCategories(categories.filter((item) => item.categoryId !== category.categoryId));
   };
   const saveDraft = () => {
     if (!draft?.nameAr.trim() || !draft.scientificName.trim()) { setNotice('أدخل الاسم الشائع بالعربية والاسم العلمي قبل الحفظ.'); return; }
@@ -91,7 +116,8 @@ export default function ManagedCatalogPage() {
 
   return <main className="managed-catalog-page" dir="rtl">
     <header className="managed-catalog-header"><div><Link className="managed-back" href="/admin"><ArrowLeft size={16} /> لوحة الأدمن</Link><div className="eyebrow">QADRI AI / PLANT LIBRARY</div><h1>إدارة كتالوج النباتات</h1><p className="page-desc">أضف بيانات كل نبتة وصورتها وأيقونتها الخاصة لمخطط الـLandscape.</p></div><div className="managed-catalog-actions"><Link className="btn secondary" href="/admin/plants">تعديل محتوى صفحة /plants</Link><button className="btn" onClick={startNew}><Plus size={16} />إضافة نبتة</button></div></header>
-    <div className="managed-catalog-toolbar"><label className="managed-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو الاسم العلمي..." /></label><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">كل الأقسام</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.nameAr}</option>)}</select><span>{filtered.length} نبتة</span></div>
+    <div className="managed-catalog-toolbar"><label className="managed-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو الاسم العلمي..." /></label><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">كل الأقسام</option>{categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.nameAr}</option>)}</select><span>{filtered.length} نبتة · {categories.length} قسم</span></div>
+    <section className="managed-category-panel"><div><strong>إدارة الأقسام</strong><small>أعد تسمية الأقسام أو احذف القسم الفارغ فقط.</small></div><div className="managed-category-list">{categories.map((category) => <div className="managed-category-row" key={category.categoryId}><input value={category.categoryAr} onChange={(event) => setCategories((current) => current.map((item) => item.categoryId === category.categoryId ? { ...item, categoryAr: event.target.value } : item))} onBlur={(event) => renameCategory(category, event.target.value)} /><button type="button" className="btn danger small" onClick={() => removeCategory(category)}><Trash2 size={13} />حذف</button></div>)}</div><div className="managed-category-add"><input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="اسم قسم جديد" /><button type="button" className="btn secondary small" onClick={addStandaloneCategory} disabled={!newCategory.trim()}><Plus size={13} />إضافة قسم</button></div></section>
     {notice && <p className="managed-catalog-status" role="status">{notice}</p>}
     {filtered.length ? <div className="managed-plant-grid">{filtered.map((plant) => <article className="managed-plant-card" key={plant.id}><div className="managed-plant-photo">{plant.image ? <img src={resolveCatalogImage(plant.image)} alt={plant.nameAr} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : <ImagePlus size={24} />}<span>{plant.categoryAr}</span></div><div className="managed-plant-copy"><strong>{plant.nameAr}</strong><em>{plant.scientificName || 'لم يضاف الاسم العلمي'}</em><p>{plant.descriptionAr || 'لا يوجد وصف بعد.'}</p><div className="managed-plant-actions"><button type="button" className="btn secondary small" onClick={() => startEdit(plant)}><Pencil size={14} />تعديل البيانات</button><button type="button" className="btn danger small" onClick={() => removePlant(plant)} aria-label={`حذف ${plant.nameAr}`}><Trash2 size={14} />حذف</button></div></div></article>)}</div> : <section className="managed-catalog-empty"><div><Leaf size={22} /></div><h2>لا توجد نباتات هنا بعد</h2><p>أضف أول نبتة، أو غيّر البحث والقسم.</p><button className="btn" onClick={startNew}><Plus size={15} />إضافة نبتة</button></section>}
     {draft && <div className="managed-editor-backdrop" onClick={() => setDraft(null)}><section className="managed-editor" onClick={(event) => event.stopPropagation()}><header><div><div className="eyebrow">PLANT DETAILS</div><h2>{editingId ? 'تعديل بيانات النبتة' : 'إضافة نبتة جديدة'}</h2></div><button className="icon-button" onClick={() => setDraft(null)} aria-label="إغلاق"><X size={17} /></button></header>
@@ -99,7 +125,7 @@ export default function ManagedCatalogPage() {
         <label className="field"><span>الاسم الشائع بالعربي *</span><input value={draft.nameAr} onChange={(event) => updateDraft('nameAr', event.target.value)} placeholder="مثال: جود ستار" /></label>
         <label className="field"><span>الاسم الشائع بالإنجليزي</span><input dir="ltr" value={draft.nameEn} onChange={(event) => updateDraft('nameEn', event.target.value)} placeholder="Common name" /></label>
         <label className="field"><span>الاسم العلمي *</span><input dir="ltr" value={draft.scientificName} onChange={(event) => updateDraft('scientificName', event.target.value)} placeholder="Cupressus macrocarpa 'Goldcrest'" /></label>
-        <label className="field"><span>القسم</span><select value={draft.categoryId} onChange={(event) => { const category = categories.find((item) => item.id === event.target.value); setDraft({ ...draft, categoryId: event.target.value, categoryAr: category?.nameAr || draft.categoryAr }); }}>{categories.map((category) => <option key={category.id} value={category.id}>{category.nameAr}</option>)}{!categories.length && <option value={draft.categoryId}>نباتات</option>}</select><div className="managed-category-add"><input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="أو اكتب قسمًا جديدًا" /><button type="button" className="btn secondary small" onClick={addCategory} disabled={!newCategory.trim()}><Plus size={13} />إضافة القسم</button></div></label>
+        <label className="field"><span>القسم</span><select value={draft.categoryId} onChange={(event) => { const category = categories.find((item) => item.categoryId === event.target.value); setDraft({ ...draft, categoryId: event.target.value, categoryAr: category?.categoryAr || draft.categoryAr }); }}>{categories.map((category) => <option key={category.categoryId} value={category.categoryId}>{category.categoryAr}</option>)}{!categories.length && <option value={draft.categoryId}>نباتات</option>}</select><div className="managed-category-add"><input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="أو اكتب قسمًا جديدًا" /><button type="button" className="btn secondary small" onClick={addCategory} disabled={!newCategory.trim()}><Plus size={13} />إضافة القسم</button></div></label>
         <label className="field full"><span>الوصف بالعربي</span><textarea rows={3} value={draft.descriptionAr} onChange={(event) => updateDraft('descriptionAr', event.target.value)} placeholder="اكتب وصف النبتة بنفسك؛ سيُدرج كما هو في عرض السعر." /></label>
         <label className="field full"><span>Description in English</span><textarea dir="ltr" rows={3} value={draft.descriptionEn} onChange={(event) => updateDraft('descriptionEn', event.target.value)} placeholder="Optional English description" /></label>
         <div className="managed-plant-care-fields">
