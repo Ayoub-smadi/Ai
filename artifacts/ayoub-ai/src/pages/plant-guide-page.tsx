@@ -108,7 +108,7 @@ export function PlantGuideHomeFeature({ lang }: { lang: 'ar' | 'en' }) {
   return <section className="plant-guide-home-section" aria-labelledby="plant-guide-home-title" dir={isArabic ? 'rtl' : 'ltr'}>
     <div className="plant-guide-home-shell">
       <div className="plant-guide-home-copy">
-        <span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'دليل نباتات القادري' : 'Qadri plant guide'}</span>
+        <span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</span>
         <h2 id="plant-guide-home-title">{isArabic ? 'معلومات نباتية موثقة.' : 'Evidence-led plant information.'}<br /><span>{isArabic ? 'لكل سجل مراجعه.' : 'Sources for every record.'}</span></h2>
         <p>{isArabic ? 'افتح بطاقة النبات لمراجعة اسمه وتصنيفه ومعلومات الزراعة والمناطق التي تؤيدها المراجع. الحقول التي لا تتوفر لها أدلة تبقى معلّمة بأنها غير موثقة.' : 'Open a plant record to review its names, classification, sourced cultivation details, and documented regions. Unsupported fields remain clearly marked as undocumented.'}</p>
         <div className="plant-guide-region-chips" aria-label={isArabic ? 'حالة المناطق' : 'Regional evidence status'}>
@@ -121,7 +121,7 @@ export function PlantGuideHomeFeature({ lang }: { lang: 'ar' | 'en' }) {
         <div className="plant-guide-home-orbit plant-guide-home-orbit-one" />
         <div className="plant-guide-home-orbit plant-guide-home-orbit-two" />
         <div className="plant-guide-home-qr-card">
-          <div className="plant-guide-home-qr-label"><span><QrCode size={15} /> QADRI / PLANT LIBRARY</span><span className="plant-guide-live-dot" /></div>
+          <div className="plant-guide-home-qr-label"><span><QrCode size={15} /> PLANT LIBRARY</span><span className="plant-guide-live-dot" /></div>
           <div className="plant-guide-home-qr-box"><QRCodeSVG value={pageUrl('/plants')} size={176} level="H" includeMargin title={isArabic ? 'رمز QR لدليل النباتات' : 'QR code to the plant guide'} /></div>
         </div>
         <div className="plant-guide-qr-leaf leaf-one"><Leaf size={28} /></div>
@@ -159,7 +159,7 @@ export function PlantGuidePage() {
     <section className="plant-guide-list-hero">
       <div className="plant-guide-list-hero-inner">
         <div className="plant-guide-list-copy">
-          <div className="plant-guide-kicker"><BookOpen size={14} /> دليل القادري للنباتات</div>
+          <div className="plant-guide-kicker"><BookOpen size={14} /> دليل النباتات</div>
           <h1>دليل النباتات.<br /><span>بمراجع واضحة.</span></h1>
           <p>سجل نباتي ثنائي اللغة. تعرض كل بطاقة حالة التوثيق ومصادر الادعاءات؛ لا تُستبدل المعلومات الناقصة بتوصيات عامة أو تخمينات.</p>
           <div className="plant-guide-list-stats"><span><strong>{plants.length}</strong> نبتة متاحة</span><span>من كتالوج عروض الأسعار</span><span><ShieldCheck size={14} />البيانات قابلة للإدارة من لوحة الأدمن</span></div>
@@ -198,7 +198,7 @@ export function PlantDetailPage() {
   const cardRef = useRef<HTMLElement | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
-  if (!plant) return <main className="plant-guide-page" dir="rtl" lang="ar"><section className="plant-guide-not-found"><div className="plant-guide-not-found-icon"><Leaf size={30} /></div><span className="plant-guide-kicker">QADRI / PLANT FILE</span><h1>لم نعثر على هذا السجل</h1><p>قد يكون الرابط قديمًا أو أن السجل غير موجود في القائمة.</p><Link className="plant-guide-home-button" href="/plants"><ArrowRight size={16} /> العودة إلى دليل النباتات</Link></section></main>;
+  if (!plant) return <main className="plant-guide-page" dir="rtl" lang="ar"><section className="plant-guide-not-found"><div className="plant-guide-not-found-icon"><Leaf size={30} /></div><span className="plant-guide-kicker">PLANT FILE</span><h1>لم نعثر على هذا السجل</h1><p>قد يكون الرابط قديمًا أو أن السجل غير موجود في القائمة.</p><Link className="plant-guide-home-button" href="/plants"><ArrowRight size={16} /> العودة إلى دليل النباتات</Link></section></main>;
 
   const references = plant.references || [];
   const accent = accentFor();
@@ -245,7 +245,7 @@ export function PlantDetailPage() {
     <section className="plant-card-download-section"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><QrCode size={14} /> بطاقة قابلة للمشاركة</span><h2>بطاقة تعريف النبات</h2><p>تحتوي البطاقة على الاسم والمعلومات المدعومة المتاحة في هذا السجل.</p></div>
       <article ref={cardRef} className="plant-passport-card" style={{ '--plant-accent': accent } as CSSProperties}>
         <div className="plant-passport-card-decor"><span className="passport-decor-leaf"><Leaf size={98} strokeWidth={0.75} /></span><span className="passport-decor-number">Q / {plant.id.slice(-5)}</span></div>
-        <div className="plant-passport-card-copy"><span className="plant-passport-brand">القادري الزراعي الذكي <i>·</i> QADRI BOTANICAL FILE</span><h3>{plant.nameAr}</h3>{plant.nameEn && <span dir="ltr">{plant.nameEn}</span>}<em>{plant.scientificName || 'الاسم العلمي غير موثق بعد'}</em><StatusBadge status={plant.documentationStatus} /><p>{plant.descriptionAr || 'لا توجد معلومات موثقة لهذا السجل بعد.'}</p></div>
+        <div className="plant-passport-card-copy"><span className="plant-passport-brand">بطاقة تعريف نباتية <i>·</i> PLANT PASSPORT</span><h3>{plant.nameAr}</h3>{plant.nameEn && <span dir="ltr">{plant.nameEn}</span>}<em>{plant.scientificName || 'الاسم العلمي غير موثق بعد'}</em><StatusBadge status={plant.documentationStatus} /><p>{plant.descriptionAr || 'لا توجد معلومات موثقة لهذا السجل بعد.'}</p></div>
         <div className="plant-passport-qr"><div className="plant-passport-qr-frame"><QRCodeSVG value={qrUrl} size={150} level="H" includeMargin title={`رمز QR لصفحة ${plant.nameAr}`} /></div><strong>امسح لفتح صفحة النبات</strong><span dir="ltr">{new URL(qrUrl).host}</span></div>
       </article>
     </section>

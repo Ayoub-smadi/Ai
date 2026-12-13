@@ -1,67 +1,125 @@
-import { ArrowDown, ArrowLeft, Award, Droplets, Globe2, Leaf, Mail, MapPin, Phone, Sprout, TreePine } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Camera,
+  Check,
+  Droplets,
+  Leaf,
+  Map,
+  ShieldCheck,
+  Sprout,
+  UserRound,
+} from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { Link } from 'wouter';
+import './about-us-page.css';
 
-const gallery = [
-  ['nursery-gallery-01.jpg', 'واجهة مشتل القادري الزراعي'],
-  ['nursery-gallery-02.jpg', 'نباتات الزينة والزهور في المشتل'],
-  ['nursery-gallery-03.jpg', 'أشجار الزينة والأحواض'],
-  ['nursery-gallery-04.jpg', 'أشتال ونباتات متنوعة'],
-  ['nursery-gallery-05.jpg', 'ممرات الأشجار والنباتات'],
-  ['nursery-gallery-06.jpg', 'نباتات معروضة في المشتل'],
-  ['nursery-gallery-07.jpg', 'أشجار الزيتون والنباتات المثمرة'],
-  ['nursery-gallery-08.jpg', 'مشتل النباتات والزهور'],
-  ['nursery-gallery-09.jpg', 'المساحات الخضراء والأشجار'],
-  ['nursery-gallery-10.jpg', 'نباتات الزينة والزهور'],
-  ['nursery-gallery-11.jpg', 'تنسيق النباتات في المشتل'],
-  ['nursery-gallery-12.jpg', 'نباتات المشتل الخارجية'],
-  ['nursery-gallery-13.jpg', 'ممر الأشجار في المشتل'],
-  ['nursery-gallery-14.jpg', 'واجهة مشتل القادري'],
-  ['nursery-gallery-15.jpg', 'أحواض وأصص زراعية'],
-  ['nursery-gallery-16.jpg', 'أشجار الزينة وأحواض الزهور'],
-  ['nursery-gallery-17.jpg', 'مجسمات الحدائق والنباتات'],
-  ['nursery-gallery-18.jpg', 'أشجار الزيتون والأشجار المثمرة'],
-  ['nursery-gallery-19.jpg', 'أشتال حرجية في المشتل'],
-  ['nursery-gallery-20.jpg', 'نباتات وأشجار المشتل'],
-  ['nursery-gallery-21.jpg', 'العناية بالأشجار والأشتال'],
-  ['nursery-gallery-22.jpg', 'تنسيق الأشجار والحدائق'],
-  ['nursery-gallery-23.jpg', 'أشجار ونباتات زينة'],
-  ['nursery-gallery-24.jpg', 'الأشتال والنباتات المتنوعة'],
+const services = [
+  {
+    icon: Droplets,
+    number: '01',
+    title: 'خطة ري ذكية',
+    description: 'أدخل معلومات الأشجار والنباتات والتربة لتحصل على إرشادات ري عملية تساعدك على تنظيم الكمية والتوقيت.',
+    href: '/irrigation-plan',
+    action: 'اكتشف خطة الري',
+  },
+  {
+    icon: Camera,
+    number: '02',
+    title: 'معالجة النباتات',
+    description: 'ارفع صورة للنبات ووصف ما تلاحظه للحصول على قراءة أولية تساعدك على فهم المشكلة والخطوات التالية.',
+    href: '/plant-treatment',
+    action: 'افحص نباتك',
+  },
+  {
+    icon: Map,
+    number: '03',
+    title: 'تصميم لاندسكيب',
+    description: 'خطط للمساحات الخضراء واختر النباتات والعناصر المناسبة لتكوين تصور متناسق لمشروعك.',
+    href: '/landscape-editor',
+    action: 'ابدأ التصميم',
+  },
+  {
+    icon: BookOpen,
+    number: '04',
+    title: 'دليل النباتات',
+    description: 'تصفح سجلات النباتات وتصنيفاتها والمعلومات المتاحة عنها، مع إظهار المراجع وحالة التوثيق عند توفرها.',
+    href: '/plants',
+    action: 'تصفح الدليل',
+  },
 ] as const;
 
-const projects = [
-  'القيادة العامة للقوات المسلحة', 'العمليات الخاصة', 'التوريد للبلديات والمؤسسات الحكومية',
-  'مستشفى الأميرة بسمة', 'طريق المطار', 'حدائق الملك عبدالله',
-  'الإشراف على مشروع العبدلي البوليفارد', 'البوتاس العربية', 'تنفيذ عطاءات الإسكان العسكري',
-];
+const steps = [
+  { icon: UserRound, title: 'اختر الخدمة', text: 'انتقل مباشرة إلى الأداة التي تناسب احتياجك الزراعي.' },
+  { icon: Sprout, title: 'أضف التفاصيل', text: 'أدخل وصفًا أو معلومات وصورًا ذات صلة بحسب الخدمة.' },
+  { icon: Check, title: 'راجع الإرشادات', text: 'استفد من النتائج كخطوة عملية أولى، وتحقق منها بما يلائم ظروف موقعك.' },
+] as const;
 
-const branches = ['فرع جرش – الرشايدة', 'فرع جرش – السيل', 'فرع إربد – كفر يوبا', 'فرع الكرك – الثنية'];
+export default function AboutUsPage({ primaryColor = '#020618' }: { primaryColor?: string }) {
+  return (
+    <main className="about-site-page" dir="rtl" lang="ar" style={{ '--about-primary': primaryColor } as CSSProperties}>
+      <section className="about-site-hero">
+        <div className="about-site-hero-glow" aria-hidden="true" />
+        <div className="about-site-hero-content">
+          <span className="about-site-eyebrow"><Leaf size={15} /> منصة خدمات زراعية رقمية</span>
+          <h1>كل ما تحتاجه لنباتاتك،<br /><span>في مكان واحد.</span></h1>
+          <p>موقع يجمع أدوات تساعدك على العناية بالنباتات، وتخطيط الري، واستكشاف دليل النباتات، وتصميم المساحات الخضراء—بتجربة واضحة وسهلة الاستخدام.</p>
+          <div className="about-site-hero-actions">
+            <Link href="/irrigation-plan" className="about-site-primary-action">اكتشف خدمات الموقع <ArrowLeft size={17} /></Link>
+            <Link href="/projects" className="about-site-secondary-action">مشاريعنا وأعمالنا</Link>
+          </div>
+          <div className="about-site-trust-note"><ShieldCheck size={17} /><span>معلومات وأدوات عملية لمساعدتك على اتخاذ قرارات زراعية أوضح.</span></div>
+        </div>
+        <div className="about-site-hero-art" aria-hidden="true">
+          <div className="about-site-art-orbit orbit-one" />
+          <div className="about-site-art-orbit orbit-two" />
+          <div className="about-site-art-leaf"><Sprout size={104} strokeWidth={1.15} /></div>
+          <span className="about-site-art-caption">GROW WITH CARE</span>
+        </div>
+      </section>
 
-export default function AboutUsPage() {
-  return <main className="about-page" dir="rtl" lang="ar">
-    <header className="about-page-topbar"><Link href="/" className="about-site-brand"><img src="/chatbot.png" alt="" /><span><strong>مشاتل القادري الزراعية</strong><small>جرش · منذ 1967</small></span></Link><nav aria-label="التنقل"><Link href="/">الرئيسية</Link><Link href="/projects">مشاريعنا</Link><Link href="/store">المتجر</Link></nav></header>
-    <section className="about-hero" style={{ backgroundImage: "linear-gradient(90deg, rgba(2,6,24,.14), rgba(2,6,24,.84)), url('/about/nursery-cover.jpg')" }}>
-      <div className="about-hero-content"><span className="about-kicker"><span /> منذ عام 1967 · جرش، الأردن</span><h1>مشاتل القادري<br /><em>الزراعية</em></h1><p>من جرش، نزرع منذ ستة عقود.</p><div className="about-hero-tags"><span>أشتال الزيتون</span><span>الأشجار المثمرة والحرجية</span><span>نباتات الزينة</span><span>مواد زراعية</span></div><a className="about-scroll-link" href="#about-story">اكتشف حكايتنا <ArrowDown size={16} /></a></div>
-      <div className="about-hero-index"><strong>1967</strong><span>بداية الحكاية</span></div>
-    </section>
+      <section className="about-site-services" aria-labelledby="about-site-services-title">
+        <div className="about-site-section-heading">
+          <span className="about-site-eyebrow">أدوات تخدم احتياجك</span>
+          <h2 id="about-site-services-title">خدمات الموقع</h2>
+          <p>ابدأ من الخدمة التي تحتاجها، ثم أضف المعلومات اللازمة للحصول على إرشادات تناسب حالتك.</p>
+        </div>
+        <div className="about-site-service-grid">
+          {services.map(({ icon: Icon, number, title, description, href, action }) => (
+            <article className="about-site-service-card" key={number}>
+              <div className="about-site-service-card-top"><span className="about-site-service-icon"><Icon size={22} strokeWidth={1.8} /></span><span className="about-site-service-number">{number}</span></div>
+              <h3>{title}</h3>
+              <p>{description}</p>
+              <Link href={href} className="about-site-card-link">{action}<ArrowLeft size={15} /></Link>
+            </article>
+          ))}
+        </div>
+      </section>
 
-    <section className="about-story-section" id="about-story"><div className="about-section-shell"><div className="about-section-heading"><span className="about-section-kicker">نبذة عن المؤسسة</span><h2>بدأت بشتلة زيتون،<br /><span>وكبرت بالمثابرة.</span></h2><p>من بذرة صغيرة في جرش، نمت حكاية عائلية أصبحت من أعرق المشاتل الزراعية في الأردن والمنطقة.</p></div>
-      <div className="about-stats"><article><strong>1967</strong><span>سنة التأسيس</span></article><article><strong>650</strong><span>دونمًا في جرش</span></article><article><strong>6</strong><span>عقود من الخبرة</span></article></div>
-      <div className="about-story-grid"><div className="about-story-copy"><h3>جذور راسخة في أرض جرش</h3><p>تأسست مشاتل القادري الزراعية عام 1967 على يد الحاج أحمد عبد الرحمن القادري (أبو عقاب)، على مساحة 650 دونمًا في جرش. وكانت البداية بإنتاج أشتال الزيتون خصوصًا، والأشتال المثمرة عمومًا.</p><p>بدأت المشاتل بتجارة النباتات، ثم انتقلت إلى إنتاج النباتات المثمرة والحرجية، وأصناف الزيتون ونباتات الزينة، حتى أصبحت من أكبر المشاتل على مستوى المملكة الأردنية.</p><div className="about-story-rule"><Leaf size={19} /><span>نختار الصنف الذي يلائم الأرض والمناخ.</span></div></div><figure className="about-founder-photo"><img src="/about/founder-ahmad.jpg" alt="الحاج أحمد عبد الرحمن القادري، أبو عقاب، مؤسس المشاتل" loading="lazy" /><figcaption><span>المؤسس</span><strong>الحاج أحمد عبد الرحمن القادري</strong><small>أبو عقاب</small></figcaption></figure></div>
-      <div className="about-values-grid"><article><span className="about-value-number">01</span><h3>صنف يناسب الأرض</h3><p>ندرس احتياجات السوق وطبيعة المنطقة ومناخها، ونختار الأصناف التي تلائمها وتثري القطاع الزراعي.</p></article><article><span className="about-value-number">02</span><h3>إنتاج محلي مستمر</h3><p>حرصنا على إنتاج أصناف خارجية محليًا، لتقليل الاعتماد على الاستيراد والكلفة، وتشجيع التنوع والتوسع.</p></article><article><span className="about-value-number">03</span><h3>خبرة تتوارثها الأجيال</h3><p>ورث الأبناء روح المثابرة والإصرار، وتواصل المؤسسة تلبية احتياجات السوق الزراعي بخبرة عملية متراكمة.</p></article></div>
-    </div></section>
+      <section className="about-site-how">
+        <div className="about-site-how-heading"><span className="about-site-eyebrow">تجربة بسيطة</span><h2>من سؤالك إلى خطوة عملية</h2><p>صُممت الخدمات لتساعدك على تنظيم المعلومات وفهم الخيارات المتاحة قبل البدء.</p></div>
+        <div className="about-site-steps">
+          {steps.map(({ icon: Icon, title, text }, index) => (
+            <article className="about-site-step" key={title}>
+              <span className="about-site-step-icon"><Icon size={21} /></span>
+              <span className="about-site-step-number">الخطوة {index + 1}</span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
 
-    <section className="about-award-section"><div className="about-award-inner"><div className="about-award-copy"><span className="about-section-kicker">تقدير وطني</span><h2>ميدالية اليوبيل الفضي</h2><p>في سبتمبر 2024، أنعم جلالة الملك عبدالله الثاني بميدالية اليوبيل الفضي على مؤسسة القادري الزراعية، تقديرًا لإسهاماتها التاريخية في خدمة الأردن والمجتمع المحلي.</p><p>جاء هذا التكريم بالتزامن مع احتفالات المملكة بمرور 25 عامًا على تولي جلالته سلطاته الدستورية، ليكون وسامًا نعتز به ومسؤولية تدفعنا إلى مواصلة العطاء.</p><div className="about-award-seal"><Award size={18} /><span>وسام نعتز به ومسؤولية نواصل بها العطاء</span></div></div><figure className="about-award-photo"><img src="/about/silver-jubilee-medal.jpg" alt="ميدالية اليوبيل الفضي" loading="lazy" /></figure></div></section>
+      <section className="about-site-note">
+        <div className="about-site-note-icon"><ShieldCheck size={24} /></div>
+        <div><h2>إرشادات تساعدك، لا تخمينات</h2><p>قد تختلف احتياجات النباتات حسب نوعها وموقعها والطقس والتربة. استخدم النتائج كإرشاد أولي، واستشر مختصًا عند وجود حالة مرضية خطرة أو قرار زراعي مؤثر.</p></div>
+      </section>
 
-    <section className="about-market-section"><div className="about-section-shell"><div className="about-market-head"><div><span className="about-section-kicker">من المشتل إلى السوق</span><h2>خبرة تمتد إلى<br /><span>أسواق المنطقة.</span></h2></div><div className="about-market-copy"><p>امتدت خدمات التوريد والاستيراد إلى السوق الأردني والدول المجاورة، من خلال شبكة واسعة من العلاقات التجارية والشراكات الاستراتيجية في القطاع الزراعي.</p><p>وساهمت خبرة المؤسسة في إدارة عمليات الاستيراد والتصدير في توفير مستلزمات الإنتاج والمنتجات الزراعية بجودة عالية وفي الوقت المناسب، وتحسين كفاءة سلاسل التوريد وفتح أسواق جديدة.</p></div></div><figure className="about-supply-photo"><img src="/about/supply-chain.jpg" alt="تجهيز ونقل الأشتال من المشتل" loading="lazy" /><figcaption>من جرش إلى السوق المحلي ودول الجوار والخليج العربي</figcaption></figure><div className="about-route-line"><span>جرش</span><i /><span>السوق المحلي</span><i /><span>دول الجوار والخليج العربي</span></div></div></section>
-
-    <section className="about-work-section"><div className="about-section-shell"><div className="about-work-heading"><span className="about-section-kicker">أعمال ومشاريع منفذة</span><h2>نزرع الجمال،<br /><span>وننجز على أرض الواقع.</span></h2><p>نفخر بتنفيذ مشاريع زراعية وتجميلية لجهات وطنية في المملكة، شملت أعمال الزراعة وتنسيق الحدائق وتمديد شبكات الري، مع الالتزام بالجودة في كل مرحلة.</p></div><div className="about-services-grid"><article><span><Sprout size={22} /></span><h3>الزراعة</h3><p>توريد وزراعة الأشجار المثمرة والحرجية ونباتات الزينة بأصناف تناسب طبيعة الموقع والمناخ.</p></article><article><span><TreePine size={22} /></span><h3>تنسيق الحدائق</h3><p>تصميم وتنسيق الحدائق والمساحات الخضراء والمواقع العامة بلمسة جمالية متناسقة.</p></article><article><span><Droplets size={22} /></span><h3>شبكات الري</h3><p>تمديد وتركيب شبكات الري الحديثة بما يضمن كفاءة استخدام المياه وسلامة النباتات.</p></article></div><div className="about-projects-block"><h3>من أبرز الجهات والمشاريع</h3><div className="about-projects-list">{projects.map((project, index) => <div key={project}><span>{String(index + 1).padStart(2, '0')}</span><strong>{project}</strong></div>)}</div></div></div></section>
-
-    <section className="about-gallery-section"><div className="about-section-shell"><div className="about-gallery-heading"><div><span className="about-section-kicker">من أرض المشتل</span><h2>جولة في مشتل القادري</h2></div><p>مشاهد من النباتات والأشجار والمساحات التي نعتني بها في جرش.</p></div><div className="about-gallery-grid">{gallery.map(([src, alt], index) => <figure className={`about-gallery-item about-gallery-item-${(index % 6) + 1}`} key={src}><img src={`/about/${src}`} alt={alt} loading="lazy" /><figcaption>{alt}</figcaption></figure>)}</div></div></section>
-
-    <section className="about-contact-section"><div className="about-section-shell"><div className="about-contact-heading"><span className="about-section-kicker">نحن بالقرب منكم</span><h2>تواصل معنا</h2><p>يسعدنا تواصلكم وزيارتكم لمشاتل القادري الزراعية.</p></div><div className="about-contact-grid"><a href="tel:+962777772211"><span><Phone size={19} /></span><small>اتصل بنا</small><strong dir="ltr">00962777772211</strong></a><a href="mailto:tamerqadri@gmail.com"><span><Mail size={19} /></span><small>البريد الإلكتروني</small><strong dir="ltr">tamerqadri@gmail.com</strong></a><a href="https://www.alqadrioffers.online" target="_blank" rel="noreferrer"><span><Globe2 size={19} /></span><small>موقع المؤسسة</small><strong dir="ltr">alqadrioffers.online</strong></a></div><div className="about-contact-actions"><Link href="/quotes">طلب عرض سعر <ArrowLeft size={15} /></Link><Link href="/store">تصفح المتجر <ArrowLeft size={15} /></Link></div></div></section>
-
-    <section className="about-branches-section"><div className="about-section-shell"><div className="about-branches-heading"><span className="about-section-kicker">قريبون منكم</span><h2>مواقع الفروع</h2><p>نستقبلكم في فروعنا عبر الأردن.</p></div><div className="about-branches-grid">{branches.map((branch, index) => <article key={branch}><span className="about-branch-icon"><MapPin size={18} /></span><div><small>فرع {String(index + 1).padStart(2, '0')}</small><h3>{branch.replace(/^فرع\s*/, '')}</h3></div><ArrowLeft size={17} /></article>)}</div></div></section>
-
-    <section className="about-closing"><div className="about-closing-mark"><Leaf size={22} /></div><p>سنستمر بمواكبة كل ما هو جديد في عالم الزراعة،<br />وتلبية ما يلزم هذا المجال المبارك والمتميّز.</p><span>مشاتل القادري الزراعية · جرش، الأردن · منذ 1967</span></section>
-  </main>;
+      <section className="about-site-bottom-cta">
+        <span className="about-site-eyebrow">ابدأ من هنا</span>
+        <h2>ما الخدمة التي تحتاجها اليوم؟</h2>
+        <div><Link href="/plant-treatment">معالجة النباتات <ArrowLeft size={15} /></Link><Link href="/plants">دليل النباتات <ArrowLeft size={15} /></Link><Link href="/landscape-editor">تصميم المساحات <ArrowLeft size={15} /></Link></div>
+      </section>
+    </main>
+  );
 }

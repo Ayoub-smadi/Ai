@@ -178,9 +178,10 @@ h1,h2,h3,p { margin-top:0; } h1 {font-size:clamp(30px,4vw,43px);letter-spacing:-
 .public-nav-link:hover,.public-nav-link:focus-visible{color:#fff;}
 .public-nav-link:first-child{color:#fff;}
 .public-nav-link:first-child:after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:#fff;}
-.nav-phone{display:inline-flex;align-items:center;gap:11px;color:#020618;text-decoration:none;font:600 16px var(--app-font-mono);letter-spacing:.04em;}
+.nav-phone{display:none!important;align-items:center;gap:11px;color:#020618;text-decoration:none;font:600 16px var(--app-font-mono);letter-spacing:.04em;}
 .nav-phone-label{font:600 11px var(--app-font-sans);color:#02061868;letter-spacing:0;text-transform:uppercase;}
 .nav-phone:hover span:last-child{text-decoration:underline;text-underline-offset:4px;}
+.public-footer .footer-brand>p{display:none;}
 .public-nav .lang-toggle{color:#fff;background:transparent;border-color:#ffffff35;}
 .public-nav .lang-toggle:hover{background:#fff;color:#020618;border-color:#fff;}
 .public-nav .btn.secondary{background:#fff;color:#020618;border-color:#fff;}
