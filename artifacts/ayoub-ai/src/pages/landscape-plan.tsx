@@ -75,9 +75,6 @@ type CustomStampDrag = { id: string; pointerId: number; startClientX: number; st
 type TextNoteDrag = { id: string; pointerId: number; startClientX: number; startClientY: number; startX: number; startY: number };
 type DrawingDrag = { id: string; pointerId: number; startClientX: number; startClientY: number; original: LandscapeDrawing };
 type AnnotationDrag = { id: string; pointerId: number; startClientX: number; startClientY: number; startX: number; startY: number };
-const drawingTools: Array<{ id: LandscapeDrawingTool; label: string; mode: 'freehand' | 'rectangle' }> = [
-  { id: 'line', label: 'خطوط مستقيمة', mode: 'freehand' },
-];
 const rectangleTools = new Set<LandscapeDrawingTool>(['building', 'entrance', 'lawn', 'parking', 'paving', 'water']);
 const drawingLabels: Record<LandscapeDrawingTool, string> = {
   boundary: 'حدود الأرض', line: 'خط مستقيم', building: 'مبنى', entrance: 'مدخل', path: 'مسار / شارع',
@@ -752,10 +749,6 @@ export default function LandscapePlan({
     </div>
 
     {viewMode === 'plan' && <div className="landscape-drawing-tools">
-      <div className="landscape-drawing-tool-row" role="toolbar" aria-label="أدوات رسم المخطط">
-        {drawingTools.map((tool) => <button key={tool.id} type="button" className={activeTool === tool.id ? 'active' : ''} aria-pressed={activeTool === tool.id} onClick={() => { if (activeTool === 'boundary' && boundaryPoints.length) finishBoundary(); if (tool.id === 'boundary') { setBoundaryPoints([]); setPreviewDrawing(null); } setIsPlacingText(false); clearSelection(); setActiveCustomToolId(null); setActiveTool(tool.id); }}>{tool.label}</button>)}
-
-      </div>
       <div className="landscape-custom-tool-manager">
         <div className="landscape-custom-tool-heading"><strong>أدوات مخصصة</strong><button type="button" onClick={() => { setShowCustomToolForm((value) => !value); setCustomToolError(''); }}>+ إضافة زر</button></div>
         {!!customTools.some((tool) => tool.icon) && <div className="landscape-custom-tool-list">{customTools.filter((tool) => tool.icon).map((tool) => <div className="landscape-custom-tool" key={tool.id}><button type="button" className={activeCustomToolId === tool.id ? 'active' : ''} aria-pressed={activeCustomToolId === tool.id} onClick={() => { setIsPlacingText(false); clearSelection(); setActiveTool('select'); setActiveCustomToolId(activeCustomToolId === tool.id ? null : tool.id); }}>{tool.icon && <img src={tool.icon} alt="" />}<span>{tool.name}</span></button><button type="button" className="landscape-custom-tool-remove" title="حذف الأداة" aria-label={`حذف أداة ${tool.name}`} onClick={() => removeCustomTool(tool.id)}>×</button></div>)}</div>}
