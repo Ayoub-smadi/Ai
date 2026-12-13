@@ -15,6 +15,10 @@ const pageUrl = (path: string) => new URL(`${basePath}${path.startsWith('/') ? p
 const plantUrl = (id: string) => pageUrl(`/plants/${encodeURIComponent(id)}`);
 const normalize = (value: string) => value.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').toLocaleLowerCase();
 const safeFilename = (value: string) => value.normalize('NFKC').replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '') || 'plant';
+const isPublicPlantCategory = (name: string) => {
+  const normalized = normalize(name).trim();
+  return !normalized.includes('زينة للحديقة') && !normalized.includes('زينة للحديقه') && !normalized.includes('قوار');
+};
 
 type GuidePlant = Pick<PlantGuideRecord,
   'id' | 'nameAr' | 'nameEn' | 'scientificName' | 'descriptionAr' | 'descriptionEn' | 'classifications' | 'image' |
@@ -41,9 +45,9 @@ function useCurrentPlants() {
     references: [],
     imageStatus: plant.image ? 'admin_verified' : 'no_verified_image',
   });
-  const [plants, setPlants] = useState<GuidePlant[]>(() => getManagedPlants().map(mapManagedPlant));
+  const [plants, setPlants] = useState<GuidePlant[]>(() => getManagedPlants().filter((plant) => isPublicPlantCategory(plant.categoryAr)).map(mapManagedPlant));
   useEffect(() => {
-    const refresh = () => setPlants(getManagedPlants().map(mapManagedPlant));
+    const refresh = () => setPlants(getManagedPlants().filter((plant) => isPublicPlantCategory(plant.categoryAr)).map(mapManagedPlant));
     const onStorage = (event: StorageEvent) => { if (!event.key || event.key === MANAGED_PLANTS_STORAGE_KEY) refresh(); };
     window.addEventListener('qadri-managed-plants-updated', refresh);
     window.addEventListener('storage', onStorage);
@@ -134,7 +138,7 @@ export function PlantGuidePage() {
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
     plants.forEach((plant) => counts.set(plant.classifications[0]?.mainCategoryAr || '', (counts.get(plant.classifications[0]?.mainCategoryAr || '') || 0) + 1));
-    return getManagedPlantCategories().map((category) => ({ name: category.categoryAr, count: counts.get(category.categoryAr) || 0 }));
+    return getManagedPlantCategories().filter((category) => isPublicPlantCategory(category.categoryAr)).map((category) => ({ name: category.categoryAr, count: counts.get(category.categoryAr) || 0 }));
   }, [plants]);
   const subcategories = useMemo(() => [...new Set(plants.flatMap((plant) => plant.classifications
     .filter((item) => mainCategory === 'all' || item.mainCategoryAr === mainCategory)
