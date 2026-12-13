@@ -8,6 +8,7 @@ import {
   type PlantGuideRegion,
 } from '@/data/plant-guide-content';
 import { getManagedPlantCategories, getManagedPlants, MANAGED_PLANTS_STORAGE_KEY, type ManagedPlant } from '@/data/managed-plants';
+import { resolveQuoteRequestImage } from '@/data/quote-requests';
 import './plant-guide-page.css';
 
 const basePath = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
@@ -34,7 +35,7 @@ function useCurrentPlants() {
     descriptionAr: plant.descriptionAr,
     descriptionEn: plant.descriptionEn,
     classifications: [{ mainCategoryAr: plant.categoryAr, subcategoryAr: plant.categoryAr }],
-    image: plant.image ? { imageUrl: plant.image } : null,
+    image: plant.image ? { imageUrl: resolveQuoteRequestImage(plant.image) || plant.image } : null,
     imageIsRepresentative: Boolean(plant.image),
     imageNeedsReview: false,
     identityStatus: 'verified',
