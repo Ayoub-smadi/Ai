@@ -1064,6 +1064,7 @@ function AiChatPage() {
   const voiceTranscriptRef = useRef('');
   const voiceOriginalMessageRef = useRef('');
   const voiceCancelledRef = useRef(false);
+  const voiceStopRequestedRef = useRef(false);
   const [entitlement, setEntitlement] = useState<AiEntitlementStatus | null>(null);
   const [paywallFeature, setPaywallFeature] = useState<PaywallFeature | null>(null);
   const [chatState, setChatState] = useState<ChatState>(() => loadChatState());
@@ -1096,6 +1097,7 @@ function AiChatPage() {
     catch { setError('تعذر نسخ الجواب.'); }
   };
   const stopVoiceInput = (keepText: boolean) => {
+    voiceStopRequestedRef.current = true;
     recognitionRef.current?.stop();
     recognitionRef.current = null;
     setIsListening(false);
@@ -1112,6 +1114,7 @@ function AiChatPage() {
     voiceOriginalMessageRef.current = message;
     voiceTranscriptRef.current = '';
     voiceCancelledRef.current = false;
+    voiceStopRequestedRef.current = false;
     recognition.lang = 'ar-JO';
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
@@ -1127,8 +1130,21 @@ function AiChatPage() {
       const transcript = [...finalParts, interim.trim()].filter(Boolean).join(' ').replace(/\s+([،؟.,!])/g, '$1').trim();
       if (transcript) { voiceTranscriptRef.current = transcript; setMessage(transcript); }
     };
-    recognition.onerror = () => { recognitionRef.current = null; setIsListening(false); setRecordingSeconds(0); setError('لم أتمكن من سماع الصوت. تأكد من السماح باستخدام الميكروفون.'); };
-    recognition.onend = () => { recognitionRef.current = null; setIsListening(false); setRecordingSeconds(0); if (!voiceCancelledRef.current && voiceTranscriptRef.current) setMessage(voiceTranscriptRef.current); };
+    recognition.onerror = () => { if (voiceStopRequestedRef.current) return; };
+    recognition.onend = () => {
+      if (!voiceStopRequestedRef.current) {
+        window.setTimeout(() => {
+          if (!voiceStopRequestedRef.current && recognitionRef.current === recognition) {
+            try { recognition.start(); } catch { /* The browser may already be restarting the session. */ }
+          }
+        }, 120);
+        return;
+      }
+      recognitionRef.current = null;
+      setIsListening(false);
+      setRecordingSeconds(0);
+      if (!voiceCancelledRef.current && voiceTranscriptRef.current) setMessage(voiceTranscriptRef.current);
+    };
     setError(''); setRecordingSeconds(0); setIsListening(true);
     try { recognition.start(); } catch { recognitionRef.current = null; setIsListening(false); setError('تعذر تشغيل الميكروفون الآن.'); }
   };
