@@ -49,6 +49,67 @@ function errorText(value: unknown): string {
   return 'تعذر الاتصال بمساعد المخطط. حاول مرة أخرى بعد قليل.';
 }
 
+function describeOperation(operation: AiOperation, quote: LandscapeQuote, availablePlants: LandscapeAiPlant[]): string {
+  const coordinateText = (value: number) => `${Number(value.toFixed(1))}%`;
+  const pointText = (point: LandscapePoint) => `(${coordinateText(point.x)}، ${coordinateText(point.y)})`;
+  const positionsText = (positions: LandscapePoint[]) => positions.map(pointText).join('، ');
+  const drawingLabels: Record<string, string> = {
+    boundary: 'حدود الأرض', line: 'خط', building: 'مبنى', entrance: 'مدخل', path: 'مسار',
+    lawn: 'مسطح أخضر', parking: 'مواقف', paving: 'ساحة مرصوفة', water: 'عنصر مائي', planter: 'حوض زراعة', 'path-area': 'مسار',
+  };
+  switch (operation.type) {
+    case 'place_item': {
+      const item = quote.items.find((candidate) => candidate.id === operation.itemId);
+      return `تحديد مواقع ${item?.name || operation.itemId} (${operation.positions.length}) عند ${positionsText(operation.positions)}.`;
+    }
+    case 'add_plant': {
+      const plant = availablePlants.find((candidate) => candidate.id === operation.plantId);
+      return `إضافة ${operation.quantity} من ${plant?.name || operation.plantId} عند ${positionsText(operation.positions)}.`;
+    }
+    case 'remove_item': {
+      const item = quote.items.find((candidate) => candidate.id === operation.itemId);
+      return `إزالة ${item?.name || operation.itemId} من المخطط.`;
+    }
+    case 'add_rectangle':
+      return `إضافة ${drawingLabels[operation.tool] || operation.tool}؛ المركز ${pointText({ x: operation.x, y: operation.y })}، الأبعاد ${coordinateText(operation.width)} × ${coordinateText(operation.height)}، والدوران ${Number(operation.rotation.toFixed(1))}°.`;
+    case 'add_stroke':
+      return `إضافة ${drawingLabels[operation.tool] || operation.tool} عبر النقاط: ${positionsText(operation.points)}.`;
+    case 'add_text':
+      return `إضافة ملاحظة «${operation.text.slice(0, 90)}» عند ${pointText({ x: operation.x, y: operation.y })}.`;
+    case 'edit_text': {
+      const note = quote.landscapeTextNotes?.find((candidate) => candidate.id === operation.noteId);
+      const nextX = operation.x ?? note?.x;
+      const nextY = operation.y ?? note?.y;
+      const nextPosition = nextX !== undefined && nextY !== undefined && (operation.x !== undefined || operation.y !== undefined) ? `، الموقع ${pointText({ x: nextX, y: nextY })}` : '';
+      const nextSize = operation.fontSize !== undefined ? `، حجم الخط ${operation.fontSize}` : '';
+      return `تعديل الملاحظة «${note?.text || operation.noteId}»${operation.text ? ` إلى «${operation.text.slice(0, 90)}»` : ''}${nextPosition}${nextSize}.`;
+    }
+    case 'delete_text': {
+      const note = quote.landscapeTextNotes?.find((candidate) => candidate.id === operation.noteId);
+      return `حذف الملاحظة «${note?.text || operation.noteId}».`;
+    }
+    case 'remove_drawing': {
+      const drawing = quote.landscapeDrawings?.find((candidate) => candidate.id === operation.drawingId);
+      const label = drawing ? drawingLabels[drawing.tool] || drawing.tool : operation.drawingId;
+      const detail = drawing?.kind === 'rectangle'
+        ? ` عند ${pointText({ x: drawing.x, y: drawing.y })}`
+        : drawing?.kind === 'stroke' ? ` عبر النقاط ${positionsText(drawing.points)}` : '';
+      return `إزالة رسم ${label}${detail}.`;
+    }
+    case 'clear_layout':
+      return 'مسح عناصر المخطط بالكامل، بما فيها النباتات والرسومات والملاحظات والعناصر المخصصة.';
+  }
+}
+
+function getLandscapePlanSignature(quote: LandscapeQuote): string {
+  return JSON.stringify({
+    items: quote.items.map((item) => [item.id, item.name, item.category, item.quantity, item.landscapeAdded, item.landscapeX, item.landscapeY, item.landscapeInstances, item.landscapeSize, item.landscapeShape]),
+    drawings: quote.landscapeDrawings ?? [],
+    textNotes: quote.landscapeTextNotes ?? [],
+    customStamps: quote.landscapeCustomStamps ?? [],
+  });
+}
+
 export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange, onTextNotesChange, onCustomStampsChange, availablePlants = [], onAddPlant }: Props) {
   const account = getCurrentAccount();
   const [configured, setConfigured] = useState(false);
@@ -60,17 +121,23 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
   const [requestError, setRequestError] = useState('');
   const [entitlement, setEntitlement] = useState<AiEntitlementStatus | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [pendingOperations, setPendingOperations] = useState<AiOperation[] | null>(null);
+  const [selectedOperationIndexes, setSelectedOperationIndexes] = useState<number[]>([]);
+  const [pendingPlanSignature, setPendingPlanSignature] = useState<string | null>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/landscape-ai/status', { signal: controller.signal })
-      .then(async (response) => {
+    Promise.all([
+      fetch('/api/landscape-ai/status', { signal: controller.signal }).then(async (response) => {
         if (!response.ok) throw new Error('AI_STATUS_UNAVAILABLE');
         return response.json() as Promise<{ configured?: boolean }>;
-      })
-      .then((aiStatus) => {
+      }),
+      account ? fetchAiEntitlements(account.id, controller.signal) : Promise.reject(new Error('ACCOUNT_REQUIRED')),
+    ])
+      .then(([aiStatus, aiEntitlement]) => {
         setConfigured(aiStatus.configured === true);
+        setEntitlement(aiEntitlement);
         setStatusError(false);
       })
       .catch((error: unknown) => {
@@ -79,19 +146,21 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
         setStatusError(true);
       })
       .finally(() => setStatusLoading(false));
-    if (account) {
-      fetchAiEntitlements(account.id, controller.signal)
-        .then(setEntitlement)
-        .catch(() => undefined);
-    }
     return () => controller.abort();
   }, [account?.id]);
 
   useEffect(() => {
     const list = messageListRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, busy]);
+  }, [messages, busy, pendingOperations]);
   useEffect(() => { saveUserData('qadri-chat-history-v1', messages); }, [messages]);
+  useEffect(() => {
+    if (!pendingOperations?.length || !pendingPlanSignature || pendingPlanSignature === getLandscapePlanSignature(quote)) return;
+    setPendingOperations(null);
+    setPendingPlanSignature(null);
+    setSelectedOperationIndexes([]);
+    setMessages((current) => [...current, { role: 'assistant', content: 'أُلغِي المقترح لأن المخطط تغيّر بعد إنشائه. أرسل طلبك مجددًا لمراجعته على النسخة الحالية.' }]);
+  }, [pendingOperations, pendingPlanSignature, quote]);
 
   const applyOperations = (operations: AiOperation[]) => {
     let nextDrawings = [...(quote.landscapeDrawings ?? [])];
@@ -203,11 +272,38 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
     if (JSON.stringify(nextCustomStamps) !== JSON.stringify(quote.landscapeCustomStamps ?? [])) onCustomStampsChange(nextCustomStamps);
   };
 
+  const confirmOperations = () => {
+    if (!pendingOperations?.length || !selectedOperationIndexes.length) return;
+    if (pendingPlanSignature !== getLandscapePlanSignature(quote)) {
+      setPendingOperations(null);
+      setPendingPlanSignature(null);
+      setSelectedOperationIndexes([]);
+      setMessages((current) => [...current, { role: 'assistant', content: 'أُلغِي المقترح لأن المخطط تغيّر بعد إنشائه. أرسل طلبك مجددًا لمراجعته على النسخة الحالية.' }]);
+      return;
+    }
+    const selectedOperations = pendingOperations.filter((operation, index) => selectedOperationIndexes.includes(index));
+    if (!selectedOperations.length) return;
+    applyOperations(selectedOperations);
+    setPendingOperations(null);
+    setPendingPlanSignature(null);
+    setSelectedOperationIndexes([]);
+    setMessages((current) => [...current, { role: 'assistant', content: 'تم تطبيق العمليات المحددة فقط؛ لم تُطبّق أي عملية غير محددة.' }]);
+  };
+
+  const cancelOperations = () => {
+    if (!pendingOperations) return;
+    setPendingOperations(null);
+    setPendingPlanSignature(null);
+    setSelectedOperationIndexes([]);
+    setMessages((current) => [...current, { role: 'assistant', content: 'ألغيت المقترح؛ لم يتغير المخطط.' }]);
+  };
+
   const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const message = draft.trim();
-    if (!configured || !message || busy) return;
+    if (!configured || !message || busy || pendingOperations !== null) return;
     if (!account) { setRequestError('سجّل الدخول برقم الهاتف قبل استخدام AI.'); return; }
+    if (entitlement && !entitlement.subscription.active) { setPaywallOpen(true); return; }
     setDraft('');
     setRequestError('');
     setMessages((current) => [...current, { role: 'user', content: message }]);
@@ -257,7 +353,9 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
         throw new Error('وصل رد غير مفهوم من مساعد المخطط.');
       }
       const result = data as AiReply;
-      applyOperations(result.operations);
+      setPendingOperations(result.operations.length ? result.operations : null);
+      setPendingPlanSignature(result.operations.length ? getLandscapePlanSignature(quote) : null);
+      setSelectedOperationIndexes([]);
       setMessages((current) => [...current, { role: 'assistant', content: result.reply }]);
     } catch (error) {
       setRequestError(error instanceof Error ? error.message : 'تعذر تنفيذ طلبك. حاول مرة أخرى.');
@@ -269,23 +367,37 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
   return <section className="landscape-ai-chat" aria-label="محادثة AI لتصميم Landscape">
     <div className="landscape-ai-chat-heading">
       <span className="landscape-ai-chat-icon"><Sparkles size={17} /></span>
-      <div><strong>تحدث مع AI لتصميم المخطط</strong><small>اطلب توزيع النباتات أو إضافة مبانٍ ومسارات وملاحظات نصية.</small></div>
+      <div><strong>تحدث مع AI لتصميم المخطط</strong><small>ينفّذ طلبك فقط؛ راجع التغييرات المقترحة قبل تطبيقها.</small></div>
       <span className={`landscape-ai-status ${configured ? 'is-connected' : 'is-disconnected'}`}>
         {statusLoading ? 'جارٍ التحقق…' : configured ? 'مفتاح OpenAI مضبوط' : statusError ? 'الخدمة غير متاحة' : 'بانتظار ربط OpenAI'}
       </span>
     </div>
     <div className="landscape-ai-chat-body">
       <div className="landscape-ai-messages" ref={messageListRef} aria-live="polite">
-        {!messages.length && <div className="landscape-ai-empty"><MessageSquareText size={17} /><span>{configured ? 'اكتب طلبك، وسأطبّقه على المخطط الحالي.' : 'ستظهر المحادثة هنا بعد ربط OpenAI.'}</span></div>}
+        {!messages.length && <div className="landscape-ai-empty"><MessageSquareText size={17} /><span>{configured ? 'اكتب طلبك بوضوح؛ لن يتغير المخطط إلا بعد مراجعة التعديلات والموافقة عليها.' : 'ستظهر المحادثة هنا بعد ربط OpenAI.'}</span></div>}
         {messages.map((message, index) => <div className={`landscape-ai-message ${message.role}`} key={`${message.role}-${index}`}><b>{message.role === 'user' ? 'أنت' : 'مساعد Landscape'}</b><p>{message.content}</p></div>)}
-        {busy && <div className="landscape-ai-message assistant is-loading"><b>مساعد Landscape</b><p><LoaderCircle size={15} className="landscape-ai-spinner" /> جارٍ تحليل الطلب وتحديث المخطط…</p></div>}
+        {busy && <div className="landscape-ai-message assistant is-loading"><b>مساعد Landscape</b><p><LoaderCircle size={15} className="landscape-ai-spinner" /> جارٍ تحليل الطلب وتحضير المقترح…</p></div>}
       </div>
+      {pendingOperations?.length ? <div className="landscape-ai-pending" role="region" aria-label="مراجعة التغييرات المقترحة">
+        <strong>مقترح للمراجعة — لم يتغير المخطط بعد</strong>
+        <p>حدّد كل عملية تريدها فقط؛ العمليات غير المحددة لن تُطبّق.</p>
+        <ol>{pendingOperations.map((operation, index) => <li key={`${operation.type}-${index}`}>
+          <label><input type="checkbox" checked={selectedOperationIndexes.includes(index)} onChange={(event) => {
+            const checked = event.target.checked;
+            setSelectedOperationIndexes((current) => checked ? [...current, index].sort((a, b) => a - b) : current.filter((selected) => selected !== index));
+          }} /><span>{describeOperation(operation, quote, availablePlants)}</span></label>
+        </li>)}</ol>
+        <div className="landscape-ai-pending-actions">
+          <button type="button" className="apply" onClick={confirmOperations} disabled={!selectedOperationIndexes.length}>تطبيق المحدد</button>
+          <button type="button" className="cancel" onClick={cancelOperations}>إلغاء وعدم التعديل</button>
+        </div>
+      </div> : null}
       {!configured && <p className="landscape-ai-setup-note" role="status">المحادثة غير مفعّلة الآن. أضف مفتاح OpenAI باسم <code>OPENAI_API_KEY</code> إلى متغيرات خادم API لتفعيلها.</p>}
       {statusError && <p className="landscape-ai-error" role="alert">لم نتمكن من التحقق من اتصال AI. تأكد من تشغيل خدمة API ثم أعد تحميل الصفحة.</p>}
       {requestError && <p className="landscape-ai-error" role="alert">{requestError}</p>}
       <form className="landscape-ai-compose" onSubmit={sendMessage}>
-        <textarea value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!configured || busy} maxLength={4000} rows={2} placeholder={configured ? 'مثال: وزّع الأشجار حول المبنى وأضف مسارًا من المدخل…' : 'سيُفعّل حقل الطلب بعد ربط OpenAI.'} />
-        <button type="submit" disabled={!configured || busy || !draft.trim()} aria-label="إرسال الطلب إلى AI">{busy ? <LoaderCircle size={16} className="landscape-ai-spinner" /> : <Send size={16} />}إرسال إلى AI</button>
+        <textarea value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!configured || busy || pendingOperations !== null} maxLength={4000} rows={2} placeholder={pendingOperations ? 'طبّق المقترح أو ألغِه قبل إرسال طلب جديد.' : configured ? 'مثال: أضف 3 أشجار زيتون عند الجهة الشمالية فقط…' : 'سيُفعّل حقل الطلب بعد ربط OpenAI.'} />
+        <button type="submit" disabled={!configured || busy || pendingOperations !== null || !draft.trim()} aria-label="إرسال الطلب إلى AI">{busy ? <LoaderCircle size={16} className="landscape-ai-spinner" /> : <Send size={16} />}إرسال إلى AI</button>
       </form>
     </div>
     <SubscriptionPaywall open={paywallOpen} onClose={() => setPaywallOpen(false)} lang="ar" feature="landscape" />

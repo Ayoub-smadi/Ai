@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
-import { AI_BILLING_ENABLED, accountKeyFrom, hasActiveSubscription } from "../lib/ai-entitlements";
+import { accountKeyFrom, hasActiveSubscription } from "../lib/ai-entitlements";
+import { filterUnauthorizedDestructiveOperations } from "../lib/landscape-ai-policy";
 
 const pointSchema = z.object({
   x: z.number().min(0).max(100),
@@ -168,7 +169,7 @@ router.post("/landscape-ai/generate", async (req, res): Promise<void> => {
     res.status(401).json({ error: "ACCOUNT_REQUIRED" });
     return;
   }
-  if (AI_BILLING_ENABLED && !(await hasActiveSubscription(accountKey))) {
+  if (!(await hasActiveSubscription(accountKey))) {
     res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "landscape" });
     return;
   }
@@ -212,7 +213,15 @@ Return ONLY a JSON object with exactly this shape: {"reply":"string","operations
 - {"type":"delete_text","noteId":"..."}
 - {"type":"remove_drawing","drawingId":"..."}
 - {"type":"clear_layout"}
-Coordinates x and y are percentages from 0 to 100; rectangle width/height 1.2 to 95; rotation -180 to 180; item size 24 to 180; strokeWidth 1 to 12; text is 1 to 200 characters and fontSize 12 to 72; add_plant quantity is an integer from 1 to 100. For place_item, use only an exact item id from the supplied plan items. For add_plant, use only an exact plant id from availablePlants; if availablePlants is absent or empty, or the needed plant is not listed, ask the user to add it manually from the plant library and do not emit an add_plant operation. Never invent an item or id, and never change quantities or financial prices for existing items. For an ambiguous request, ask a concise clarifying question in reply and return an empty operations array. When the request is clear and you provide operations, reply briefly confirming the requested plan edit. Never claim an edit was applied when operations are empty. Use existing drawing/note IDs only when editing or removing them.`;
+Coordinates x and y are percentages from 0 to 100; rectangle width/height 1.2 to 95; rotation -180 to 180; item size 24 to 180; strokeWidth 1 to 12; text is 1 to 200 characters and fontSize 12 to 72; add_plant quantity is an integer from 1 to 100. For place_item, use only an exact item id from the supplied plan items. For add_plant, use only an exact plant id from availablePlants; if availablePlants is absent or empty, or the needed plant is not listed, ask the user to add it manually from the plant library and do not emit an add_plant operation. Never invent an item or id, and never change quantities or financial prices for existing items. The currentMessage is the only request that authorizes a new edit. Use conversationHistory only to interpret a short confirmation or clarification responding to your immediately preceding question; never replay, repeat, or extend a prior completed edit. Follow these strict editing rules:
+- Perform only the exact change or changes explicitly requested in currentMessage. Do not add extra plants, labels, paths, buildings, decorative objects, zones, improvements, or style changes as unsolicited enhancements. Being intelligent means solving within the user's stated constraints, not expanding them.
+- Preserve the existing layout and every existing item by default. Never move, resize, rename, remove, or replace any existing element unless the current request explicitly asks for that exact change.
+- Use the exact quantity the user specifies; never increase it to fill space or make a layout look balanced. Never invent plant or item IDs, species, dimensions, sizes, or counts.
+- Interpret locations from the current plan only when the user's wording identifies one unambiguously. If the target, quantity, location, or scope needed for the requested change is unclear, ask one concise, specific clarifying question and return an empty operations array. Do not guess.
+- If the user asks for advice, options, feedback, or a description rather than an edit, answer in text and return an empty operations array. Suggestions are not permission to apply them.
+- Never emit clear_layout unless the current request explicitly asks to clear/reset the entire layout. Never propose any deletion/removal unless the user explicitly asks to remove or replace that target. Never treat vague words such as “improve,” “fix,” or “make it nicer” as permission to change unspecified elements; clarify what should change.
+- Before returning, compare every proposed operation against currentMessage and remove any operation not directly required by it. If any part is ambiguous, return no operations at all and ask first.
+When operations are present, describe them as a proposed change awaiting the user's review; never claim they have already been applied. When operations are empty, do not imply any change occurred. Use existing drawing/note IDs only when the user explicitly requests editing or removing those specific elements.`;
 
   const userInput = JSON.stringify({
     currentMessage: message,
@@ -267,7 +276,14 @@ Coordinates x and y are percentages from 0 to 100; rectangle width/height 1.2 to
       res.status(502).json({ error: "INVALID_AI_RESPONSE" });
       return;
     }
-    res.json(validated.data);
+    const authorizedOperations = filterUnauthorizedDestructiveOperations(message, history, validated.data.operations);
+    const blockedDestructiveOperation = authorizedOperations.length !== validated.data.operations.length;
+    const reply = blockedDestructiveOperation
+      ? authorizedOperations.length
+        ? "استبعدت أي عمليات حذف أو مسح لم تطلبها صراحة. راجع التغييرات المتبقية واختر فقط ما تريد تطبيقه."
+        : "لم يتغير المخطط. لن أحذف أو أمسح أي عنصر إلا بطلب واضح ومحدد؛ اذكر العنصر الذي تريد حذفه، أو اطلب صراحة مسح المخطط بالكامل."
+      : validated.data.reply;
+    res.json({ ...validated.data, reply, operations: authorizedOperations });
   } catch {
     // Deliberately avoid logging provider errors, request data, or credentials.
     res.status(502).json({ error: "AI_REQUEST_FAILED" });
