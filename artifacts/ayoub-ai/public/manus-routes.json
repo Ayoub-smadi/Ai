@@ -26,7 +26,7 @@
     },
     {
       "path": "/plants",
-      "title": "/plants"
+      "title": "دليل النباتات"
     },
     {
       "path": "/plants/:plantId",
