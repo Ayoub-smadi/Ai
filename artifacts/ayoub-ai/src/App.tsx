@@ -32,7 +32,7 @@ import './pages/quote-order-controls.css';
 import { quoteCatalog, quoteCatalogItems, type QuoteCatalogCategory, type QuoteCatalogItem } from '@/data/quote-catalog';
 import ManagedCatalogPage from '@/pages/managed-catalog-page';
 import DailyPlantFeature from '@/pages/daily-plant-feature';
-import { getManagedPlants } from '@/data/managed-plants';
+import { getManagedPlants, getUserAddedManagedPlants } from '@/data/managed-plants';
 import { getStoreProducts, type StoreProduct } from '@/data/site-content';
 import PlantTreatmentPage from '@/pages/plant-treatment-page';
 import IrrigationPlanPage from '@/pages/irrigation-plan-page';
@@ -1469,7 +1469,22 @@ function AdminQuotePage() {
   const [quotePdfBusy, setQuotePdfBusy] = useState(false);
   const quotePdfBusyRef = useRef(false);
   useEffect(() => { void preloadQuotePdf().catch(() => undefined); }, []);
-  const { settings } = useAdminSettings(); const [, setLocation] = useLocation(); const [showLandscape, setShowLandscape] = useState(false); const [showPlantPicker, setShowPlantPicker] = useState(false); const [plantSearch, setPlantSearch] = useState(''); const [managedPlants, setManagedPlants] = useState(getManagedPlants); const [showStorePicker, setShowStorePicker] = useState(false); const [storeSearch, setStoreSearch] = useState(''); const [storeProducts, setStoreProducts] = useState<StoreProduct[]>(getStoreProducts); const [history, setHistory] = useState<SavedQuote[]>(() => { try { return readSavedQuotes(); } catch { return []; } }); const [smartBatchInput, setSmartBatchInput] = useState(''); const [showSmartBatch, setShowSmartBatch] = useState(false); const [showQuoteTableSettings, setShowQuoteTableSettings] = useState(false); const [deleteMode, setDeleteMode] = useState(false); const [hiddenQuoteParts, setHiddenQuoteParts] = useState<string[]>([]); const [phoneHeaderVisible, setPhoneHeaderVisible] = useState(false); const [quoteTableStyle, setQuoteTableStyle] = useState<{ fontFamily: string; fontSize: number; bold: boolean; color: string }>(() => { try { return { fontFamily: 'Arial, sans-serif', fontSize: 10, bold: false, color: '#202820', ...JSON.parse(localStorage.getItem('qadri-quote-table-style') || '{}') }; } catch { return { fontFamily: 'Arial, sans-serif', fontSize: 10, bold: false, color: '#202820' }; } });
+  const { settings } = useAdminSettings(); const [, setLocation] = useLocation(); const [showLandscape, setShowLandscape] = useState(false); const [showPlantPicker, setShowPlantPicker] = useState(false); const [plantSearch, setPlantSearch] = useState(''); const [managedPlants, setManagedPlants] = useState(getManagedPlants); const [pickerPlants, setPickerPlants] = useState(getUserAddedManagedPlants); const [showStorePicker, setShowStorePicker] = useState(false); const [storeSearch, setStoreSearch] = useState(''); const [storeProducts, setStoreProducts] = useState<StoreProduct[]>(getStoreProducts); const [history, setHistory] = useState<SavedQuote[]>(() => { try { return readSavedQuotes(); } catch { return []; } }); const [smartBatchInput, setSmartBatchInput] = useState(''); const [showSmartBatch, setShowSmartBatch] = useState(false); const [showQuoteTableSettings, setShowQuoteTableSettings] = useState(false); const [deleteMode, setDeleteMode] = useState(false); const [hiddenQuoteParts, setHiddenQuoteParts] = useState<string[]>([]); const [phoneHeaderVisible, setPhoneHeaderVisible] = useState(false); const [quoteTableStyle, setQuoteTableStyle] = useState<{ fontFamily: string; fontSize: number; bold: boolean; color: string }>(() => { try { return { fontFamily: 'Arial, sans-serif', fontSize: 10, bold: false, color: '#202820', ...JSON.parse(localStorage.getItem('qadri-quote-table-style') || '{}') }; } catch { return { fontFamily: 'Arial, sans-serif', fontSize: 10, bold: false, color: '#202820' }; } });
+  useEffect(() => {
+    const refreshPlants = () => {
+      setManagedPlants(getManagedPlants());
+      setPickerPlants(getUserAddedManagedPlants());
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'qadri-managed-plants-v1') refreshPlants();
+    };
+    window.addEventListener('qadri-managed-plants-updated', refreshPlants);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('qadri-managed-plants-updated', refreshPlants);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const newQuote = (): QuoteDraft => { const generated = nextAppDocumentNumber('Q', 'quote'); return ({ recordId: generated.recordId, number: generated.number, date: generated.date, title: 'عرض سعر', customer: '', customerPhone: '', customerLocation: '', website: window.location.origin, logoUrl: BRAND_LOGO_URL, stampUrl: DEFAULT_QUOTE_STAMP, signatureText: DEFAULT_QUOTE_SIGNATURE_TEXT, discountLabel: 'الخصم', companyNameEn: 'Al-Qadri Agricultural Establishment', companyLocationEn: 'Jerash - AlRashaidah', companyNameAr: 'مؤسسة القادري الزراعية', companyLocationAr: 'جرش – الرشايدة', currency: 'JOD', discount: 0, taxEnabled: false, taxRate: 16, notes: '', accent: settings.primaryColor, showScientificNames: true, landscapeDefaultSize: 58, landscapeDefaultShape: 'circle', landscapeAnnotations: [], landscapeDrawings: [], landscapeShowGrid: false, landscapeCustomTools: [], landscapeCustomStamps: [], landscapeTextNotes: [], items: [emptyQuoteItem()] }); };
   const [quote, setQuote] = useState<QuoteDraft>(newQuote);
   const readQuoteHiddenParts = (record: QuoteDraft) => {
@@ -1599,7 +1614,7 @@ function AdminQuotePage() {
     patch({ items: [...quote.items.filter((item) => item.name.trim()), { ...emptyQuoteItem(), name, scientificName: plant.scientificName, description: '', category: plant.categoryAr, image: plant.image, landscapeIcon: plant.landscapeIcon, landscapeSize: 58 }] });
     setShowPlantPicker(false); setPlantSearch('');
   };
-  const filteredPlants = managedPlants.filter((plant) => `${plant.nameAr} ${plant.scientificName} ${plant.categoryAr}`.toLocaleLowerCase().includes(plantSearch.trim().toLocaleLowerCase()));
+  const filteredPlants = pickerPlants.filter((plant) => `${plant.nameAr} ${plant.scientificName} ${plant.categoryAr}`.toLocaleLowerCase().includes(plantSearch.trim().toLocaleLowerCase()));
   const filteredStoreProducts = storeProducts.filter((product) => `${product.nameAr} ${product.nameEn} ${product.category} ${product.descriptionAr}`.toLocaleLowerCase().includes(storeSearch.trim().toLocaleLowerCase()));
   const addStoreProduct = (product: StoreProduct) => { const storeCategoryLabels: Record<string, string> = { irrigation: 'شبكات الري', 'garden-decor': 'ديكور الحديقة', pots: 'أحواض وأصص', tools: 'أدوات زراعية', fertilizers: 'أسمدة ومحسنات تربة', pesticides: 'مبيدات ومعالجات', seeds: 'بذور', 'seedling-supplies': 'مستلزمات المشاتل' }; const categoryKey = product.category.trim(); const category = storeCategoryLabels[categoryKey.toLocaleLowerCase()] || (/^[\u0600-\u06FF\s]+$/.test(categoryKey) ? categoryKey : 'منتجات المتجر'); patch({ items: [...quote.items.filter((item) => item.name.trim()), { ...emptyQuoteItem(), code: product.id, name: product.nameAr || product.nameEn, description: product.descriptionAr || product.descriptionEn || '', category, quantity: 1, price: Number(product.price) || 0, image: product.image || '' }] }); };
   const updateLandscapeItem = (id: string, changes: Partial<LandscapeQuoteItem>) => patchItem(id, changes);
