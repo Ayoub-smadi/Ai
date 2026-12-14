@@ -69,6 +69,18 @@ export function getManagedPlants(): ManagedPlant[] {
   }
 }
 
+/** Returns only plants added by the owner, excluding seeded catalog records. */
+export function getUserAddedManagedPlants(): ManagedPlant[] {
+  const seededPlantIds = new Set(quoteCatalogItems.filter((item) => item.source === 'plant').map((item) => item.id));
+  try {
+    const decoded = JSON.parse(localStorage.getItem(MANAGED_PLANTS_STORAGE_KEY) || 'null') as ManagedPlant[] | { plants?: ManagedPlant[] } | null;
+    const saved = Array.isArray(decoded) ? decoded : decoded?.plants || [];
+    return saved.filter((plant) => !seededPlantIds.has(plant.id)).map(applyGoldStarDefaults);
+  } catch {
+    return [];
+  }
+}
+
 export function saveManagedPlants(plants: ManagedPlant[]) {
   const baseIds = quoteCatalogItems.filter((item) => item.source === 'plant').map((item) => item.id);
   const presentIds = new Set(plants.map((plant) => plant.id));

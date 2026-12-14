@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CalendarDays, Leaf, Sprout, Sun } from 'lucide-react';
-import { getManagedPlants, type ManagedPlant } from '@/data/managed-plants';
+import { getUserAddedManagedPlants, type ManagedPlant } from '@/data/managed-plants';
 import { plantHomepageCareByProfileId, plantHomepageCareProfileIdByPlantId } from '@/data/plant-homepage-care';
 import './daily-plant-feature.css';
 
@@ -57,10 +57,10 @@ function isGoldStar(plant: ManagedPlant): boolean {
 }
 
 function getDailyPlant(plants: ManagedPlant[], day: string): ManagedPlant | null {
-  const withPhotos = plants.filter((plant) => plant.source === 'plant' && !NON_PLANT_CATALOG_IDS.has(plant.id) && typeof plant.image === 'string' && plant.image.trim().length > 0);
-  if (!withPhotos.length) return null;
-  const firstPlant = withPhotos.find(isGoldStar) || withPhotos[0];
-  const rotation = [firstPlant, ...withPhotos.filter((plant) => plant.id !== firstPlant.id)];
+  const addedPlants = plants.filter((plant) => plant.source === 'plant' && !NON_PLANT_CATALOG_IDS.has(plant.id));
+  if (!addedPlants.length) return null;
+  const firstPlant = addedPlants.find(isGoldStar) || addedPlants[0];
+  const rotation = [firstPlant, ...addedPlants.filter((plant) => plant.id !== firstPlant.id)];
   const offset = toUtcDay(day) - toUtcDay(FIRST_DAY);
   const index = ((offset % rotation.length) + rotation.length) % rotation.length;
   return rotation[index];
@@ -117,11 +117,11 @@ function InfoItem({ icon, label, value }: { icon: ReactNode; label: string; valu
 
 export default function DailyPlantFeature({ lang }: { lang: Language }) {
   const [today, setToday] = useState(localDayKey);
-  const [plants, setPlants] = useState<ManagedPlant[]>(getManagedPlants);
+  const [plants, setPlants] = useState<ManagedPlant[]>(getUserAddedManagedPlants);
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
-    const refreshPlants = () => setPlants(getManagedPlants());
+    const refreshPlants = () => setPlants(getUserAddedManagedPlants());
     window.addEventListener('storage', refreshPlants);
     window.addEventListener('qadri-managed-plants-updated', refreshPlants);
     const tomorrow = new Date();
@@ -152,7 +152,7 @@ export default function DailyPlantFeature({ lang }: { lang: Language }) {
   return <section className="daily-plant-section" dir={arabic ? 'rtl' : 'ltr'} aria-labelledby="daily-plant-title">
     <div className="daily-plant-inner">
       <div className="daily-plant-heading">
-        <div><div className="daily-plant-eyebrow"><span><Leaf size={15} /></span>{arabic ? 'من كتالوج نباتات القادري' : 'FROM AL-QADRI’S PLANT CATALOG'}</div><h2 id="daily-plant-title">{arabic ? 'نبتة اليوم' : 'Plant of the day'}</h2><p>{arabic ? 'كل يوم نختار نبتة من مجموعتنا، مع إرشادات مختصرة تساعدك على زراعتها في المكان المناسب.' : 'A daily pick from our plant collection, with concise guidance for choosing the right place and soil.'}</p></div>
+        <div><div className="daily-plant-eyebrow"><span><Leaf size={15} /></span>{arabic ? 'من النباتات التي أضفتها' : 'FROM YOUR ADDED PLANTS'}</div><h2 id="daily-plant-title">{arabic ? 'نبتة اليوم' : 'Plant of the day'}</h2><p>{arabic ? 'كل يوم نختار نبتة من النباتات التي أضفتها إلى دليل النباتات، مع إرشادات مختصرة تساعدك على زراعتها في المكان المناسب.' : 'A daily pick from the plants you add to the plant guide, with concise guidance for choosing the right place and soil.'}</p></div>
         <div className="daily-plant-date"><CalendarDays size={16} /><span>{dateLabel}</span><i>{arabic ? 'تتغيّر يوميًا' : 'NEW EACH DAY'}</i></div>
       </div>
       {plant ? <div className="daily-plant-card">
@@ -180,7 +180,7 @@ export default function DailyPlantFeature({ lang }: { lang: Language }) {
             </Fragment>)}
           </div> : null}
         </div>
-      </div> : <div className="daily-plant-empty"><Leaf size={32} /><strong>{arabic ? 'أضف صور نباتات إلى الكتالوج' : 'Add plant photos to the catalog'}</strong><span>{arabic ? 'ستظهر هنا نبتة مختلفة كل يوم من النباتات التي لها صورة.' : 'A different plant with a photo will appear here each day.'}</span></div>}
+      </div> : <div className="daily-plant-empty"><Leaf size={32} /><strong>{arabic ? 'أضف نباتاتك إلى دليل النباتات' : 'Add your plants to the plant guide'}</strong><span>{arabic ? 'ستظهر هنا نبتة مختلفة كل يوم من النباتات التي تضيفها أنت إلى الكتالوج.' : 'A different plant will appear here each day from the plants you add to the catalogue.'}</span></div>}
     </div>
   </section>;
 }
