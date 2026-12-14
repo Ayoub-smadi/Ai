@@ -1,13 +1,12 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ArrowLeft, ImagePlus, Leaf, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { Link } from 'wouter';
-import { getManagedPlantCategories, getManagedPlants, MANAGED_PLANTS_STORAGE_KEY, saveManagedPlantCategories, saveManagedPlants, type ManagedPlant, type ManagedPlantCategory } from '@/data/managed-plants';
-import { quoteCatalog } from '@/data/quote-catalog';
+import { getUserAddedManagedPlantCategories, getUserAddedManagedPlants, MANAGED_PLANTS_STORAGE_KEY, saveManagedPlantCategories, saveManagedPlants, type ManagedPlant, type ManagedPlantCategory } from '@/data/managed-plants';
 import { moveAdminEntityToTrash } from '@/lib/admin-document-storage';
 import './managed-catalog-care.css';
 
 type PlantDraft = Pick<ManagedPlant, 'nameAr' | 'nameEn' | 'scientificName' | 'descriptionAr' | 'descriptionEn' | 'categoryId' | 'categoryAr' | 'image' | 'landscapeIcon' | 'plantingSeasonAr' | 'plantingSeasonEn' | 'preferredClimateAr' | 'preferredClimateEn' | 'soilTypeAr' | 'soilTypeEn'>;
-const freshDraft = (): PlantDraft => { const category = quoteCatalog.find((c) => c.items.some((i) => i.source === 'plant')); return { nameAr: '', nameEn: '', scientificName: '', descriptionAr: '', descriptionEn: '', categoryId: category?.id || 'plants', categoryAr: category?.nameAr || 'نباتات', image: '', landscapeIcon: '', plantingSeasonAr: '', plantingSeasonEn: '', preferredClimateAr: '', preferredClimateEn: '', soilTypeAr: '', soilTypeEn: '' }; };
+const freshDraft = (): PlantDraft => ({ nameAr: '', nameEn: '', scientificName: '', descriptionAr: '', descriptionEn: '', categoryId: '', categoryAr: '', image: '', landscapeIcon: '', plantingSeasonAr: '', plantingSeasonEn: '', preferredClimateAr: '', preferredClimateEn: '', soilTypeAr: '', soilTypeEn: '' });
 const newId = () => typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const IMAGE_ORIGIN = 'https://www.alqadrioffers.online';
@@ -22,8 +21,8 @@ function resolveCatalogImage(image: string): string {
 }
 
 export default function ManagedCatalogPage() {
-  const [plants, setPlants] = useState<ManagedPlant[]>(getManagedPlants);
-  const [categories, setCategories] = useState<ManagedPlantCategory[]>(getManagedPlantCategories);
+  const [plants, setPlants] = useState<ManagedPlant[]>(getUserAddedManagedPlants);
+  const [categories, setCategories] = useState<ManagedPlantCategory[]>(getUserAddedManagedPlantCategories);
   const [draft, setDraft] = useState<PlantDraft | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -109,13 +108,14 @@ export default function ManagedCatalogPage() {
     if (!window.confirm(`نقل «${plant.nameAr}» إلى سجل المحذوفات؟ يمكنك استعادتها لاحقًا.`)) return;
     moveAdminEntityToTrash('plant', MANAGED_PLANTS_STORAGE_KEY, plant, 'plants');
     setPlants(plants.filter((item) => item.id !== plant.id));
+    window.dispatchEvent(new Event('qadri-managed-plants-updated'));
     setNotice('تم نقل النبتة إلى سجل المحذوفات.');
     if (editingId === plant.id) setDraft(null);
   };
   const updateDraft = (key: keyof PlantDraft, value: string | number) => setDraft((current) => current ? { ...current, [key]: value } : current);
 
   return <main className="managed-catalog-page" dir="rtl">
-    <header className="managed-catalog-header"><div><Link className="managed-back" href="/admin"><ArrowLeft size={16} /> لوحة الأدمن</Link><div className="eyebrow">QADRI AI / PLANT LIBRARY</div><h1>إدارة كتالوج النباتات</h1><p className="page-desc">أضف بيانات كل نبتة وصورتها وأيقونتها الخاصة لمخطط الـLandscape.</p></div><div className="managed-catalog-actions"><Link className="btn secondary" href="/admin/plants">تعديل محتوى صفحة /plants</Link><button className="btn" onClick={startNew}><Plus size={16} />إضافة نبتة</button></div></header>
+    <header className="managed-catalog-header"><div><Link className="managed-back" href="/admin"><ArrowLeft size={16} /> لوحة الأدمن</Link><div className="eyebrow">QADRI AI / PLANT GUIDE</div><h1>إدارة دليل النباتات</h1><p className="page-desc">أضف الأقسام والنباتات الخاصة بك؛ سيظهر هذا الدليل في اختيار النباتات وعرض نبتة اليوم.</p></div><div className="managed-catalog-actions"><button className="btn" onClick={startNew}><Plus size={16} />إضافة نبتة</button></div></header>
     <div className="managed-catalog-toolbar"><label className="managed-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو الاسم العلمي..." /></label><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">كل الأقسام</option>{categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.nameAr}</option>)}</select><span>{filtered.length} نبتة · {categories.length} قسم</span></div>
     <section className="managed-category-panel"><div><strong>إدارة الأقسام</strong><small>أعد تسمية الأقسام أو احذف القسم الفارغ فقط.</small></div><div className="managed-category-list">{categories.map((category) => <div className="managed-category-row" key={category.categoryId}><input value={category.categoryAr} onChange={(event) => setCategories((current) => current.map((item) => item.categoryId === category.categoryId ? { ...item, categoryAr: event.target.value } : item))} onBlur={(event) => renameCategory(category, event.target.value)} /><button type="button" className="btn danger small" onClick={() => removeCategory(category)}><Trash2 size={13} />حذف</button></div>)}</div><div className="managed-category-add"><input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="اسم قسم جديد" /><button type="button" className="btn secondary small" onClick={addStandaloneCategory} disabled={!newCategory.trim()}><Plus size={13} />إضافة قسم</button></div></section>
     {notice && <p className="managed-catalog-status" role="status">{notice}</p>}

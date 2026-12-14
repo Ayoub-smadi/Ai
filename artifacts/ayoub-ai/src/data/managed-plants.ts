@@ -112,6 +112,18 @@ export function getManagedPlantCategories(): ManagedPlantCategory[] {
   }
 }
 
+/** Returns only owner-created sections, excluding the seeded catalog sections. */
+export function getUserAddedManagedPlantCategories(): ManagedPlantCategory[] {
+  const seededCategoryIds = new Set(basePlantCategories().map((category) => category.categoryId));
+  try {
+    const decoded = JSON.parse(localStorage.getItem(MANAGED_PLANT_CATEGORIES_STORAGE_KEY) || 'null') as { categories?: ManagedPlantCategory[] } | null;
+    const saved = decoded?.categories || [];
+    return saved.filter((category) => !seededCategoryIds.has(category.categoryId));
+  } catch {
+    return [];
+  }
+}
+
 export function saveManagedPlantCategories(categories: ManagedPlantCategory[]) {
   const baseIds = basePlantCategories().map((category) => category.categoryId);
   const presentIds = new Set(categories.map((category) => category.categoryId));
