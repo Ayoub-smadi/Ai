@@ -1,0 +1,188 @@
+{
+  "routes": [
+    {
+      "path": "/",
+      "title": "/"
+    },
+    {
+      "path": "/chat",
+      "title": "/chat"
+    },
+    {
+      "path": "/irrigation-plan",
+      "title": "/irrigation-plan"
+    },
+    {
+      "path": "/quotes",
+      "title": "/quotes"
+    },
+    {
+      "path": "/about",
+      "title": "/about"
+    },
+    {
+      "path": "/projects",
+      "title": "الجدوى الاقتصادية"
+    },
+    {
+      "path": "/plants",
+      "title": "/plants"
+    },
+    {
+      "path": "/plants/:plantId",
+      "title": "/plants/:plantId"
+    },
+    {
+      "path": "/plant-treatment",
+      "title": "/plant-treatment"
+    },
+    {
+      "path": "/landscape-editor",
+      "title": "/landscape-editor"
+    },
+    {
+      "path": "/landscape-3d",
+      "title": "/landscape-3d"
+    },
+    {
+      "path": "/admin/login",
+      "title": "/admin/login"
+    },
+    {
+      "path": "/account",
+      "title": "/account"
+    },
+    {
+      "path": "/sign-in/*?",
+      "title": "/sign-in/*?"
+    },
+    {
+      "path": "/admin",
+      "title": "/admin"
+    },
+    {
+      "path": "/admin/clients",
+      "title": "/admin/clients"
+    },
+    {
+      "path": "/admin/training",
+      "title": "/admin/training"
+    },
+    {
+      "path": "/admin/quote-requests",
+      "title": "/admin/quote-requests"
+    },
+    {
+      "path": "/admin/store-orders",
+      "title": "/admin/store-orders"
+    },
+    {
+      "path": "/admin/projects",
+      "title": "/admin/projects"
+    },
+    {
+      "path": "/admin/store",
+      "title": "/admin/store"
+    },
+    {
+      "path": "/admin/quotes/new",
+      "title": "/admin/quotes/new"
+    },
+    {
+      "path": "/admin/invoices",
+      "title": "/admin/invoices"
+    },
+    {
+      "path": "/admin/receipts",
+      "title": "/admin/receipts"
+    },
+    {
+      "path": "/admin/disbursements",
+      "title": "/admin/disbursements"
+    },
+    {
+      "path": "/admin/deleted-documents",
+      "title": "/admin/deleted-documents"
+    },
+    {
+      "path": "/admin/purchase-orders",
+      "title": "/admin/purchase-orders"
+    },
+    {
+      "path": "/admin/official-letters",
+      "title": "/admin/official-letters"
+    },
+    {
+      "path": "/admin/experience-certificates",
+      "title": "/admin/experience-certificates"
+    },
+    {
+      "path": "/admin/export-invoices",
+      "title": "/admin/export-invoices"
+    },
+    {
+      "path": "/admin/catalog",
+      "title": "/admin/catalog"
+    },
+    {
+      "path": "/admin/plants",
+      "title": "/admin/plants"
+    },
+    {
+      "path": "/admin/truck-load-planner",
+      "title": "/admin/truck-load-planner"
+    },
+    {
+      "path": "/sign-up/*?",
+      "title": "/sign-up/*?"
+    },
+    {
+      "path": "/dashboard",
+      "title": "/dashboard"
+    },
+    {
+      "path": "/agents",
+      "title": "/agents"
+    },
+    {
+      "path": "/agents/new",
+      "title": "/agents/new"
+    },
+    {
+      "path": "/agents/:agentId/setup",
+      "title": "/agents/:agentId/setup"
+    },
+    {
+      "path": "/agents/:agentId/test",
+      "title": "/agents/:agentId/test"
+    },
+    {
+      "path": "/agents/:agentId/edit",
+      "title": "/agents/:agentId/edit"
+    },
+    {
+      "path": "/agents/:agentId",
+      "title": "/agents/:agentId"
+    },
+    {
+      "path": "/knowledge/products",
+      "title": "/knowledge/products"
+    },
+    {
+      "path": "/knowledge/faqs",
+      "title": "/knowledge/faqs"
+    },
+    {
+      "path": "/knowledge/business",
+      "title": "/knowledge/business"
+    },
+    {
+      "path": "/channels",
+      "title": "/channels"
+    },
+    {
+      "path": "/settings",
+      "title": "/settings"
+    }
+  ]
+}

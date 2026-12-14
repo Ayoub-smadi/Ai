@@ -1,0 +1,3 @@
+.quote-request-row-photo{width:48px;height:48px;flex:none;object-fit:cover;border-radius:9px;background:#edf2ea;border:1px solid #e4ebe2}
+.quote-request-detail-item .quote-request-item-photo{width:68px;height:68px;flex:none;object-fit:cover;border-radius:10px;background:#edf2ea;border:1px solid #e4ebe2}
+.quote-request-row-icon,.quote-request-item-thumb{overflow:hidden}

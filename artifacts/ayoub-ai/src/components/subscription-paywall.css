@@ -1,0 +1,18 @@
+.subscription-overlay{position:fixed;inset:0;z-index:12000;display:grid;place-items:center;padding:18px;background:rgba(8,18,15,.62);backdrop-filter:blur(7px)}
+.subscription-dialog{position:relative;width:min(980px,100%);max-height:min(92vh,900px);overflow:auto;padding:clamp(22px,4vw,38px);border:1px solid #dce7dc;border-radius:24px;background:#fbfdf9;color:#15281d;box-shadow:0 28px 100px rgba(0,0,0,.28)}
+.subscription-close{position:absolute;top:16px;inset-inline-end:16px;display:grid;place-items:center;width:38px;height:38px;border:1px solid #d7e2d7;border-radius:50%;background:white;color:#263a2b;cursor:pointer}
+.subscription-kicker{color:#64806a;font-size:11px;font-weight:800;letter-spacing:.14em}
+.subscription-dialog h2{max-width:680px;margin:10px 48px 8px 0;font-size:clamp(23px,4vw,34px);line-height:1.18;letter-spacing:-.035em}
+.subscription-lead{margin:0 0 22px;color:#526453;font-size:15px}
+.subscription-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.subscription-plan{display:flex;flex-direction:column;align-items:flex-start;min-height:190px;padding:18px;border:1px solid #dce6d9;border-radius:17px;background:#fff}
+.subscription-plan h3{margin:0;color:#66796a;font-size:14px}
+.subscription-plan strong{margin-top:9px;font-size:32px;letter-spacing:-.05em}
+.subscription-plan span{color:#435849;font-size:13px}
+.subscription-plan small{margin-top:5px;color:#849088;font-size:11px}
+.subscription-plan button{width:100%;margin-top:auto;padding:9px 11px;border:0;border-radius:10px;background:#e7ece6;color:#69756b;font-size:12px;font-weight:700;cursor:not-allowed}
+.subscription-includes{margin-top:17px;padding:17px 19px;border-radius:16px;background:#eef4eb}
+.subscription-includes strong{font-size:14px}
+.subscription-includes ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px;margin:12px 0 0;padding-inline-start:20px;color:#405446;font-size:13px;line-height:1.5}
+.subscription-payment-note{margin:14px 0 0;padding:12px 14px;border:1px solid #eadcb8;border-radius:12px;background:#fff9e9;color:#68512c;font-size:12px;line-height:1.65}
+@media(max-width:700px){.subscription-plan-grid{grid-template-columns:1fr}.subscription-plan{min-height:155px}.subscription-includes ul{grid-template-columns:1fr}.subscription-dialog{padding:22px 18px}.subscription-dialog h2{margin-inline-end:40px}}
