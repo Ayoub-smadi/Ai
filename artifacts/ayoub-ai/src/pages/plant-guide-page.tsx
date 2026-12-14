@@ -7,7 +7,7 @@ import {
   type PlantGuideReference,
   type PlantGuideRegion,
 } from '@/data/plant-guide-content';
-import { getManagedPlantCategories, getManagedPlants, MANAGED_PLANTS_STORAGE_KEY, type ManagedPlant } from '@/data/managed-plants';
+import { getUserAddedManagedPlantCategories, getUserAddedManagedPlants, MANAGED_PLANTS_STORAGE_KEY, type ManagedPlant } from '@/data/managed-plants';
 import { resolveQuoteRequestImage } from '@/data/quote-requests';
 import './plant-guide-page.css';
 
@@ -46,9 +46,9 @@ function useCurrentPlants() {
     references: [],
     imageStatus: plant.image ? 'admin_verified' : 'no_verified_image',
   });
-  const [plants, setPlants] = useState<GuidePlant[]>(() => getManagedPlants().filter((plant) => isPublicPlantCategory(plant.categoryAr)).map(mapManagedPlant));
+  const [plants, setPlants] = useState<GuidePlant[]>(() => getUserAddedManagedPlants().filter((plant) => isPublicPlantCategory(plant.categoryAr)).map(mapManagedPlant));
   useEffect(() => {
-    const refresh = () => setPlants(getManagedPlants().filter((plant) => isPublicPlantCategory(plant.categoryAr)).map(mapManagedPlant));
+    const refresh = () => setPlants(getUserAddedManagedPlants().filter((plant) => isPublicPlantCategory(plant.categoryAr)).map(mapManagedPlant));
     const onStorage = (event: StorageEvent) => { if (!event.key || event.key === MANAGED_PLANTS_STORAGE_KEY) refresh(); };
     window.addEventListener('qadri-managed-plants-updated', refresh);
     window.addEventListener('storage', onStorage);
@@ -139,7 +139,7 @@ export function PlantGuidePage() {
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
     plants.forEach((plant) => counts.set(plant.classifications[0]?.mainCategoryAr || '', (counts.get(plant.classifications[0]?.mainCategoryAr || '') || 0) + 1));
-    return getManagedPlantCategories().filter((category) => isPublicPlantCategory(category.categoryAr)).map((category) => ({ name: category.categoryAr, count: counts.get(category.categoryAr) || 0 }));
+    return getUserAddedManagedPlantCategories().filter((category) => isPublicPlantCategory(category.categoryAr)).map((category) => ({ name: category.categoryAr, count: counts.get(category.categoryAr) || 0 }));
   }, [plants]);
   const subcategories = useMemo(() => [...new Set(plants.flatMap((plant) => plant.classifications
     .filter((item) => mainCategory === 'all' || item.mainCategoryAr === mainCategory)
