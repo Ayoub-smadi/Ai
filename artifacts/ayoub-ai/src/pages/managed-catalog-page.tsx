@@ -6,7 +6,8 @@ import { moveAdminEntityToTrash } from '@/lib/admin-document-storage';
 import './managed-catalog-care.css';
 
 type PlantDraft = Pick<ManagedPlant, 'nameAr' | 'nameEn' | 'scientificName' | 'descriptionAr' | 'descriptionEn' | 'categoryId' | 'categoryAr' | 'image' | 'landscapeIcon' | 'plantingSeasonAr' | 'plantingSeasonEn' | 'preferredClimateAr' | 'preferredClimateEn' | 'soilTypeAr' | 'soilTypeEn'>;
-const freshDraft = (): PlantDraft => ({ nameAr: '', nameEn: '', scientificName: '', descriptionAr: '', descriptionEn: '', categoryId: '', categoryAr: '', image: '', landscapeIcon: '', plantingSeasonAr: '', plantingSeasonEn: '', preferredClimateAr: '', preferredClimateEn: '', soilTypeAr: '', soilTypeEn: '' });
+const FRUIT_TREES_CATEGORY = { categoryId: 'managed-category-fruit-trees', categoryAr: 'أشجار مثمرة' };
+const freshDraft = (): PlantDraft => ({ nameAr: '', nameEn: '', scientificName: '', descriptionAr: '', descriptionEn: '', categoryId: FRUIT_TREES_CATEGORY.categoryId, categoryAr: FRUIT_TREES_CATEGORY.categoryAr, image: '', landscapeIcon: '', plantingSeasonAr: '', plantingSeasonEn: '', preferredClimateAr: '', preferredClimateEn: '', soilTypeAr: '', soilTypeEn: '' });
 const newId = () => typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const IMAGE_ORIGIN = 'https://www.alqadrioffers.online';
@@ -31,7 +32,7 @@ export default function ManagedCatalogPage() {
   const [notice, setNotice] = useState('');
   const photoInput = useRef<HTMLInputElement>(null);
   const iconInput = useRef<HTMLInputElement>(null);
-  const categoryOptions = useMemo(() => categories.map((category) => ({ id: category.categoryId, nameAr: category.categoryAr })), [categories]);
+  const categoryOptions = useMemo(() => [{ id: FRUIT_TREES_CATEGORY.categoryId, nameAr: FRUIT_TREES_CATEGORY.categoryAr }, ...categories.map((category) => ({ id: category.categoryId, nameAr: category.categoryAr }))], [categories]);
   const filtered = plants.filter((plant) => (categoryFilter === 'all' || plant.categoryId === categoryFilter) && (!search.trim() || `${plant.nameAr} ${plant.nameEn} ${plant.scientificName} ${plant.categoryAr}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
 
   const persist = (next: ManagedPlant[]) => {
@@ -100,7 +101,7 @@ export default function ManagedCatalogPage() {
     if (!draft?.nameAr.trim() || !draft.scientificName.trim()) { setNotice('أدخل الاسم الشائع بالعربية والاسم العلمي قبل الحفظ.'); return; }
     if (!draft.categoryAr.trim()) { setNotice('اختر قسمًا للنبتة.'); return; }
     const current = editingId ? plants.find((plant) => plant.id === editingId) : undefined;
-    const nextPlant: ManagedPlant = { ...current, ...draft, id: editingId || newId(), nameAr: draft.nameAr.trim(), nameEn: draft.nameEn.trim() || draft.nameAr.trim(), scientificName: draft.scientificName.trim(), categoryAr: draft.categoryAr.trim(), categoryEn: draft.categoryAr.trim(), source: 'plant', descriptionAr: draft.descriptionAr.trim(), descriptionEn: draft.descriptionEn.trim(), plantingSeasonAr: (draft.plantingSeasonAr || '').trim(), plantingSeasonEn: (draft.plantingSeasonEn || '').trim(), preferredClimateAr: (draft.preferredClimateAr || '').trim(), preferredClimateEn: (draft.preferredClimateEn || '').trim(), soilTypeAr: (draft.soilTypeAr || '').trim(), soilTypeEn: (draft.soilTypeEn || '').trim() };
+    const nextPlant: ManagedPlant = { ...current, ...draft, id: editingId || newId(), nameAr: draft.nameAr.trim(), nameEn: draft.nameEn.trim(), scientificName: draft.scientificName.trim(), categoryAr: draft.categoryAr.trim(), categoryEn: draft.categoryAr.trim(), source: 'plant', descriptionAr: draft.descriptionAr.trim(), descriptionEn: draft.descriptionEn.trim(), plantingSeasonAr: (draft.plantingSeasonAr || '').trim(), plantingSeasonEn: (draft.plantingSeasonEn || '').trim(), preferredClimateAr: (draft.preferredClimateAr || '').trim(), preferredClimateEn: (draft.preferredClimateEn || '').trim(), soilTypeAr: (draft.soilTypeAr || '').trim(), soilTypeEn: (draft.soilTypeEn || '').trim() };
     persist(editingId ? plants.map((plant) => plant.id === editingId ? nextPlant : plant) : [nextPlant, ...plants]);
     setDraft(null); setEditingId(null);
   };
@@ -125,7 +126,7 @@ export default function ManagedCatalogPage() {
         <label className="field"><span>الاسم الشائع بالعربي *</span><input value={draft.nameAr} onChange={(event) => updateDraft('nameAr', event.target.value)} placeholder="مثال: جود ستار" /></label>
         <label className="field"><span>الاسم الشائع بالإنجليزي</span><input dir="ltr" value={draft.nameEn} onChange={(event) => updateDraft('nameEn', event.target.value)} placeholder="Common name" /></label>
         <label className="field"><span>الاسم العلمي *</span><input dir="ltr" value={draft.scientificName} onChange={(event) => updateDraft('scientificName', event.target.value)} placeholder="Cupressus macrocarpa 'Goldcrest'" /></label>
-        <label className="field"><span>القسم</span><select value={draft.categoryId} onChange={(event) => { const category = categories.find((item) => item.categoryId === event.target.value); setDraft({ ...draft, categoryId: event.target.value, categoryAr: category?.categoryAr || draft.categoryAr }); }}>{categories.map((category) => <option key={category.categoryId} value={category.categoryId}>{category.categoryAr}</option>)}{!categories.length && <option value={draft.categoryId}>نباتات</option>}</select><div className="managed-category-add"><input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="أو اكتب قسمًا جديدًا" /><button type="button" className="btn secondary small" onClick={addCategory} disabled={!newCategory.trim()}><Plus size={13} />إضافة القسم</button></div></label>
+        <label className="field"><span>القسم</span><select value={draft.categoryId} onChange={(event) => { const category = categoryOptions.find((item) => item.id === event.target.value); setDraft({ ...draft, categoryId: event.target.value, categoryAr: category?.nameAr || draft.categoryAr }); }}>{categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.nameAr}</option>)}</select><div className="managed-category-add"><input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="أو اكتب قسمًا جديدًا" /><button type="button" className="btn secondary small" onClick={addCategory} disabled={!newCategory.trim()}><Plus size={13} />إضافة القسم</button></div></label>
         <label className="field full"><span>الوصف بالعربي</span><textarea rows={3} value={draft.descriptionAr} onChange={(event) => updateDraft('descriptionAr', event.target.value)} placeholder="اكتب وصف النبتة بنفسك؛ سيُدرج كما هو في عرض السعر." /></label>
         <label className="field full"><span>Description in English</span><textarea dir="ltr" rows={3} value={draft.descriptionEn} onChange={(event) => updateDraft('descriptionEn', event.target.value)} placeholder="Optional English description" /></label>
         <div className="managed-plant-care-fields">

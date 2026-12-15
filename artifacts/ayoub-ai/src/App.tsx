@@ -473,8 +473,8 @@ function PublicPlantTreatmentRoute() { const { lang } = useLang(); return <><Pub
 function PublicLandscapeEditorRoute() { return <AccountGate><PublicPageNav /><LandscapeEditorPage /></AccountGate>; }
 function PublicProjectsRoute() { const { settings } = useAdminSettings(); return <><PublicPageNav /><EconomicFeasibilityPage primaryColor={settings.primaryColor} /></>; }
 function AboutUsRoute() { const { settings } = useAdminSettings(); return <><PublicPageNav /><AboutUsPage primaryColor={settings.primaryColor} /></>; }
-function PublicPlantGuideRoute() { return <><PublicPageNav /><PlantGuidePage /></>; }
-function PublicPlantDetailRoute() { return <AccountGate><PublicPageNav /><PlantDetailPage /></AccountGate>; }
+function PublicPlantGuideRoute() { const { lang } = useLang(); return <><PublicPageNav /><PlantGuidePage lang={lang} /></>; }
+function PublicPlantDetailRoute() { const { lang } = useLang(); return <AccountGate><PublicPageNav /><PlantDetailPage lang={lang} /></AccountGate>; }
 function Protected({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
   if (!isLoaded) return <LoadingScreen label="Checking your session" />;

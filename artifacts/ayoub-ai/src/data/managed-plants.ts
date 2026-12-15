@@ -75,7 +75,7 @@ export function getUserAddedManagedPlants(): ManagedPlant[] {
   try {
     const decoded = JSON.parse(localStorage.getItem(MANAGED_PLANTS_STORAGE_KEY) || 'null') as ManagedPlant[] | { plants?: ManagedPlant[] } | null;
     const saved = Array.isArray(decoded) ? decoded : decoded?.plants || [];
-    return saved.filter((plant) => !seededPlantIds.has(plant.id)).map(applyGoldStarDefaults);
+    return saved.filter((plant) => !seededPlantIds.has(plant.id));
   } catch {
     return [];
   }

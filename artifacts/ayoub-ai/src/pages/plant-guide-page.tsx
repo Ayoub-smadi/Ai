@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, Download, Leaf, MapPin, QrCode, Search, ShieldCheck, Sprout, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, Download, Leaf, QrCode, Search, Sprout, X } from 'lucide-react';
 import { Link, useRoute } from 'wouter';
 import { QRCodeSVG } from 'qrcode.react';
-import {
-  type PlantGuideRecord,
-  type PlantGuideReference,
-  type PlantGuideRegion,
-} from '@/data/plant-guide-content';
-import { getUserAddedManagedPlantCategories, getUserAddedManagedPlants, MANAGED_PLANTS_STORAGE_KEY, type ManagedPlant } from '@/data/managed-plants';
+import { getUserAddedManagedPlants, MANAGED_PLANTS_STORAGE_KEY, type ManagedPlant } from '@/data/managed-plants';
 import { resolveQuoteRequestImage } from '@/data/quote-requests';
 import './plant-guide-page.css';
 
@@ -15,88 +10,59 @@ const basePath = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
 const pageUrl = (path: string) => new URL(`${basePath}${path.startsWith('/') ? path : `/${path}`}`, window.location.origin).toString();
 const plantUrl = (id: string) => pageUrl(`/plants/${encodeURIComponent(id)}`);
 const normalize = (value: string) => value.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').toLocaleLowerCase();
+type GuideLanguage = 'ar' | 'en';
+const categoryLabel = (value: string, lang: GuideLanguage) => lang === 'en' && ['أشجار مثمرة', 'اشجار مثمرة'].includes(value.trim()) ? 'Fruit trees' : value;
 const safeFilename = (value: string) => value.normalize('NFKC').replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '') || 'plant';
-const isPublicPlantCategory = (name: string) => {
-  const normalized = normalize(name).trim();
-  return !normalized.includes('زينة للحديقة') && !normalized.includes('زينة للحديقه') && !normalized.includes('قوار');
-};
 
-type GuidePlant = Pick<PlantGuideRecord,
-  'id' | 'nameAr' | 'nameEn' | 'scientificName' | 'descriptionAr' | 'descriptionEn' | 'classifications' | 'image' |
-  'imageIsRepresentative' | 'imageNeedsReview' | 'reviewReason' | 'identityStatus' | 'documentationStatus' | 'identityNote' |
-  'nativeDistribution' | 'cultivationRegions' | 'references' | 'imageStatus'>;
+type GuidePlant = Pick<ManagedPlant,
+  'id' | 'nameAr' | 'nameEn' | 'scientificName' | 'categoryAr' | 'descriptionAr' | 'descriptionEn' | 'image' |
+  'plantingSeasonAr' | 'plantingSeasonEn' | 'preferredClimateAr' | 'preferredClimateEn' | 'soilTypeAr' | 'soilTypeEn'> & {
+    imageUrl: string;
+  };
 
-function useCurrentPlants() {
-  const mapManagedPlant = (plant: ManagedPlant): GuidePlant => ({
+function mapManagedPlant(plant: ManagedPlant): GuidePlant {
+  return {
     id: plant.id,
     nameAr: plant.nameAr,
     nameEn: plant.nameEn,
     scientificName: plant.scientificName,
+    categoryAr: plant.categoryAr,
     descriptionAr: plant.descriptionAr,
     descriptionEn: plant.descriptionEn,
-    classifications: [{ mainCategoryAr: plant.categoryAr, subcategoryAr: plant.categoryAr }],
-    image: plant.image ? { imageUrl: resolveQuoteRequestImage(plant.image) || plant.image } : null,
-    imageIsRepresentative: Boolean(plant.image),
-    imageNeedsReview: false,
-    identityStatus: 'verified',
-    documentationStatus: 'not_reviewed',
-    identityNote: '',
-    nativeDistribution: [],
-    cultivationRegions: [],
-    references: [],
-    imageStatus: plant.image ? 'admin_verified' : 'no_verified_image',
-  });
-  const [plants, setPlants] = useState<GuidePlant[]>(() => getUserAddedManagedPlants().filter((plant) => isPublicPlantCategory(plant.categoryAr)).map(mapManagedPlant));
+    image: plant.image,
+    imageUrl: plant.image ? resolveQuoteRequestImage(plant.image) || plant.image : '',
+    plantingSeasonAr: plant.plantingSeasonAr,
+    plantingSeasonEn: plant.plantingSeasonEn,
+    preferredClimateAr: plant.preferredClimateAr,
+    preferredClimateEn: plant.preferredClimateEn,
+    soilTypeAr: plant.soilTypeAr,
+    soilTypeEn: plant.soilTypeEn,
+  };
+}
+
+function useCurrentPlants() {
+  const [plants, setPlants] = useState<GuidePlant[]>(() => getUserAddedManagedPlants().map(mapManagedPlant));
   useEffect(() => {
-    const refresh = () => setPlants(getUserAddedManagedPlants().filter((plant) => isPublicPlantCategory(plant.categoryAr)).map(mapManagedPlant));
+    const refresh = () => setPlants(getUserAddedManagedPlants().map(mapManagedPlant));
     const onStorage = (event: StorageEvent) => { if (!event.key || event.key === MANAGED_PLANTS_STORAGE_KEY) refresh(); };
     window.addEventListener('qadri-managed-plants-updated', refresh);
     window.addEventListener('storage', onStorage);
-    return () => { window.removeEventListener('qadri-managed-plants-updated', refresh); window.removeEventListener('storage', onStorage); };
+    return () => {
+      window.removeEventListener('qadri-managed-plants-updated', refresh);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
   return plants;
 }
 
-function statusLabel(status: GuidePlant['documentationStatus']): string {
-  switch (status) {
-    case 'verified': return 'موثق بالمراجع';
-    case 'partial': return 'توثيق جزئي';
-    case 'ambiguous': return 'هوية ملتبسة';
-    case 'not_found': return 'تعذر إثبات الهوية';
-    default: return 'غير موثق بعد';
-  }
-}
-
-function StatusBadge({ status }: { status: GuidePlant['documentationStatus'] }) {
-  return <span className={`plant-documentation-status status-${status || 'not_reviewed'}`}>{statusLabel(status)}</span>;
-}
-
-function renderCitedText(text: string, references: PlantGuideReference[]) {
-  const referenceById = new Map(references.map((reference) => [reference.id, reference]));
-  return text.split(/(\[\d+\])/g).map((part, index) => {
-    const match = part.match(/^\[(\d+)\]$/);
-    const reference = match ? referenceById.get(match[1]) : undefined;
-    return reference
-      ? <a className="plant-inline-citation" href={reference.url} target="_blank" rel="noreferrer" key={`${reference.id}-${index}`}>{part}</a>
-      : <span key={index}>{part}</span>;
-  });
-}
-
-function RegionList({ title, regions, references }: { title: string; regions: PlantGuideRegion[]; references: PlantGuideReference[] }) {
-  const referenceById = new Map(references.map((reference) => [reference.id, reference]));
-  return <section className="plant-evidence-region-group"><h3>{title}</h3>{regions.length ? <ul>{regions.map((region, index) => <li key={`${region.place}-${index}`}><strong>{region.place}</strong>{region.sourceIds.map((sourceId) => {
-    const reference = referenceById.get(sourceId);
-    return reference ? <a key={sourceId} href={reference.url} target="_blank" rel="noreferrer">[{sourceId}]</a> : null;
-  })}</li>)}</ul> : <p className="plant-unknown-value">لا توجد مناطق مثبتة في المراجع المتاحة لهذا السجل.</p>}</section>;
-}
-
-function PlantImage({ plant, accent, className = '', categoryLabel, showCategory = true }: { plant: GuidePlant; accent: string; className?: string; categoryLabel?: string; showCategory?: boolean }) {
+function PlantImage({ plant, className = '', lang = 'ar' }: { plant: GuidePlant; className?: string; lang?: GuideLanguage }) {
   const [failed, setFailed] = useState(false);
-  return <div className={`plant-guide-image ${className}`} style={{ '--plant-accent': accent } as CSSProperties}>
-    {plant.image?.imageUrl && !failed
-      ? <img src={plant.image.imageUrl} alt={plant.nameAr} loading="lazy" onError={() => setFailed(true)} />
-      : <div className="plant-guide-image-fallback"><Leaf size={42} strokeWidth={1.25} /><span>{plant.imageNeedsReview ? 'الصورة غير موثقة بعد' : 'لا توجد صورة معتمدة'}</span></div>}
-    {showCategory && <span className="plant-guide-image-category">{categoryLabel || plant.classifications[0]?.subcategoryAr || 'تصنيف غير متاح'}</span>}
+  const alt = lang === 'en' && plant.nameEn ? plant.nameEn : plant.nameAr;
+  return <div className={`plant-guide-image ${className}`}>
+    {plant.imageUrl && !failed
+      ? <img src={plant.imageUrl} alt={alt} loading="lazy" onError={() => setFailed(true)} />
+      : <div className="plant-guide-image-fallback" aria-hidden="true"><Leaf size={42} strokeWidth={1.25} /></div>}
+    {plant.categoryAr && <span className="plant-guide-image-category">{categoryLabel(plant.categoryAr, lang)}</span>}
   </div>;
 }
 
@@ -109,13 +75,13 @@ export function PlantGuideHomeFeature({ lang }: { lang: 'ar' | 'en' }) {
     <div className="plant-guide-home-shell">
       <div className="plant-guide-home-copy">
         <span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</span>
-        <h2 id="plant-guide-home-title">{isArabic ? 'معلومات نباتية موثقة.' : 'Evidence-led plant information.'}<br /><span>{isArabic ? 'لكل سجل مراجعه.' : 'Sources for every record.'}</span></h2>
-        <p>{isArabic ? 'افتح بطاقة النبات لمراجعة اسمه وتصنيفه ومعلومات الزراعة والمناطق التي تؤيدها المراجع. الحقول التي لا تتوفر لها أدلة تبقى معلّمة بأنها غير موثقة.' : 'Open a plant record to review its names, classification, sourced cultivation details, and documented regions. Unsupported fields remain clearly marked as undocumented.'}</p>
-        <div className="plant-guide-region-chips" aria-label={isArabic ? 'حالة المناطق' : 'Regional evidence status'}>
-          <span><MapPin size={12} />{isArabic ? 'المناطق تُذكر لكل نبات بمصدر' : 'Regions cited per plant'}</span>
+        <h2 id="plant-guide-home-title">{isArabic ? 'بيانات نبتتك.' : 'Your plant, your details.'}<br /><span>{isArabic ? 'كما أُدخلت تمامًا.' : 'Exactly as entered.'}</span></h2>
+        <p>{isArabic ? 'يعرض سجل كل نبتة الأسماء والوصف ومعلومات العناية التي أضافها صاحب المشتل فقط. الحقول الفارغة لا تُملأ بتخمينات.' : 'Each plant record shows only names, descriptions, and care details entered by the nursery owner. Blank fields stay blank.'}</p>
+        <div className="plant-guide-region-chips" aria-label={isArabic ? 'معلومات الدليل' : 'Guide information'}>
+          <span><BookOpen size={12} />{isArabic ? 'سجل ثنائي اللغة' : 'Bilingual plant records'}</span>
         </div>
-        <Link className="plant-guide-home-button" href="/plants">{isArabic ? 'تصفّح دليل النباتات' : 'Browse the plant guide'} {isArabic ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}</Link>
-        <small>{isArabic ? 'لا تُعرض توصيات عامة بديلًا عن معلومات موثقة.' : 'General recommendations are not used as a substitute for verified information.'}</small>
+        <Link className="plant-guide-home-button" href="/plants">{isArabic ? 'تصفّح النباتات' : 'Browse plants'} {isArabic ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}</Link>
+        <small>{isArabic ? 'الاسم الإنجليزي والوصف ومعلومات العناية اختيارية.' : 'English names, descriptions, and care details are optional.'}</small>
       </div>
       <div className="plant-guide-home-qr-stage">
         <div className="plant-guide-home-orbit plant-guide-home-orbit-one" />
@@ -131,78 +97,78 @@ export function PlantGuideHomeFeature({ lang }: { lang: 'ar' | 'en' }) {
   </section>;
 }
 
-export function PlantGuidePage() {
+export function PlantGuidePage({ lang }: { lang: GuideLanguage }) {
+  const isArabic = lang === 'ar';
   const plants = useCurrentPlants();
   const [search, setSearch] = useState('');
-  const [mainCategory, setMainCategory] = useState('all');
-  const [subcategory, setSubcategory] = useState('all');
-  const categories = useMemo(() => {
-    const counts = new Map<string, number>();
-    plants.forEach((plant) => counts.set(plant.classifications[0]?.mainCategoryAr || '', (counts.get(plant.classifications[0]?.mainCategoryAr || '') || 0) + 1));
-    return getUserAddedManagedPlantCategories().filter((category) => isPublicPlantCategory(category.categoryAr)).map((category) => ({ name: category.categoryAr, count: counts.get(category.categoryAr) || 0 }));
-  }, [plants]);
-  const subcategories = useMemo(() => [...new Set(plants.flatMap((plant) => plant.classifications
-    .filter((item) => mainCategory === 'all' || item.mainCategoryAr === mainCategory)
-    .map((item) => item.subcategoryAr)))].sort((a, b) => a.localeCompare(b, 'ar')), [plants, mainCategory]);
+  const [category, setCategory] = useState('all');
+  const categories = useMemo(() => [...new Set(plants.map((plant) => plant.categoryAr.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, isArabic ? 'ar' : 'en'))
+    .map((name) => ({ name, count: plants.filter((plant) => plant.categoryAr.trim() === name).length })), [plants, isArabic]);
   const filtered = useMemo(() => {
-    const q = normalize(search.trim());
+    const query = normalize(search.trim());
     return plants.filter((plant) => {
-      const matchesClassification = plant.classifications.some((item) =>
-        (mainCategory === 'all' || item.mainCategoryAr === mainCategory) &&
-        (subcategory === 'all' || item.subcategoryAr === subcategory));
-      const searchable = `${plant.nameAr} ${plant.nameEn || ''} ${plant.scientificName || ''} ${plant.classifications.map((item) => `${item.mainCategoryAr} ${item.subcategoryAr}`).join(' ')}`;
-      return matchesClassification && (!q || normalize(searchable).includes(q));
+      const matchesCategory = category === 'all' || plant.categoryAr.trim() === category;
+      const searchable = `${plant.nameAr} ${plant.nameEn || ''} ${plant.scientificName || ''} ${plant.categoryAr || ''}`;
+      return matchesCategory && (!query || normalize(searchable).includes(query));
     });
-  }, [plants, search, mainCategory, subcategory]);
+  }, [plants, search, category]);
 
-  return <main className="plant-guide-page" dir="rtl" lang="ar">
+  return <main className="plant-guide-page" dir={isArabic ? 'rtl' : 'ltr'} lang={lang}>
     <section className="plant-guide-list-hero">
       <div className="plant-guide-list-hero-inner">
         <div className="plant-guide-list-copy">
-          <div className="plant-guide-kicker"><BookOpen size={14} /> دليل النباتات</div>
-          <h1>دليل النباتات.<br /><span>بمراجع واضحة.</span></h1>
-          <p>سجل نباتي ثنائي اللغة. تعرض كل بطاقة حالة التوثيق ومصادر الادعاءات؛ لا تُستبدل المعلومات الناقصة بتوصيات عامة أو تخمينات.</p>
-          <div className="plant-guide-list-stats"><span><strong>{plants.length}</strong> نبتة متاحة</span><span>من كتالوج عروض الأسعار</span><span><ShieldCheck size={14} />البيانات قابلة للإدارة من لوحة الأدمن</span></div>
+          <div className="plant-guide-kicker"><BookOpen size={14} /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</div>
+          <h1>{isArabic ? <>دليل النباتات.<br /><span>كما أُدخلت.</span></> : <>Plant records.<br /><span>Exactly as entered.</span></>}</h1>
+          <p>{isArabic ? 'يعرض كل سجل ما أُدخل لهذه النبتة فقط. الحقول الاختيارية الفارغة لا تظهر ولا تُستبدل بمعلومات افتراضية.' : 'Each record shows only the details entered for that plant. Blank optional fields stay blank; nothing is filled in automatically.'}</p>
+          <div className="plant-guide-list-stats"><span><strong>{plants.length}</strong> {isArabic ? 'نبتة' : 'plants'}</span><span>{isArabic ? 'الأقسام مرتبطة بالنباتات المضافة' : 'Categories come from added plants'}</span><span>{isArabic ? 'عربي وإنجليزي' : 'Arabic and English'}</span></div>
         </div>
-        <div className="plant-guide-list-hero-art" aria-hidden="true"><div className="guide-art-disc"><Leaf size={80} strokeWidth={0.9} /></div><span className="guide-art-label guide-art-label-top">FIELD NOTES / 01</span><span className="guide-art-label guide-art-label-bottom">SOURCE EVERY CLAIM</span><i className="guide-art-ring guide-art-ring-one" /><i className="guide-art-ring guide-art-ring-two" /></div>
+        <div className="plant-guide-list-hero-art" aria-hidden="true"><div className="guide-art-disc"><Leaf size={80} strokeWidth={0.9} /></div><span className="guide-art-label guide-art-label-top">{isArabic ? 'سجل النبتة' : 'PLANT RECORD'}</span><span className="guide-art-label guide-art-label-bottom">{isArabic ? 'تفاصيل أدخلها المستخدم' : 'OWNER-ENTERED DETAILS'}</span><i className="guide-art-ring guide-art-ring-one" /><i className="guide-art-ring guide-art-ring-two" /></div>
       </div>
     </section>
 
     <section className="plant-guide-catalog-wrap">
       <div className="plant-guide-catalog-head">
-          <div><span className="plant-guide-kicker">كتالوج النباتات</span><h2>اكتشف نبتتك</h2><p>النباتات والأقسام نفسها الموجودة في صفحة طلب عرض السعر، مع معلوماتها وصورها المحدثة من الإدارة.</p></div>
-        <label className="plant-guide-search"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو التصنيف…" aria-label="ابحث في النباتات" /><span>{filtered.length}</span>{search && <button type="button" onClick={() => setSearch('')} aria-label="مسح البحث"><X size={14} /></button>}</label>
+        <div><span className="plant-guide-kicker">{isArabic ? 'كتالوج النباتات' : 'PLANT CATALOG'}</span><h2>{isArabic ? 'اكتشف نبتتك' : 'Find your plant'}</h2><p>{isArabic ? 'الأسماء والتفاصيل المعروضة هي البيانات التي أُدخلت لكل سجل.' : 'Names and details shown here are the values entered for each record.'}</p></div>
+        <label className="plant-guide-search"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isArabic ? 'ابحث بالاسم أو التصنيف…' : 'Search name or category…'} aria-label={isArabic ? 'ابحث في النباتات' : 'Search plants'} /><span>{filtered.length}</span>{search && <button type="button" onClick={() => setSearch('')} aria-label={isArabic ? 'مسح البحث' : 'Clear search'}><X size={14} /></button>}</label>
       </div>
-      <div className="plant-guide-category-pills"><button className={mainCategory === 'all' ? 'active' : ''} onClick={() => { setMainCategory('all'); setSubcategory('all'); }}>كل النباتات <span>{plants.length}</span></button>{categories.map((item) => <button key={item.name} className={mainCategory === item.name ? 'active' : ''} onClick={() => { setMainCategory(item.name); setSubcategory('all'); }}>{item.name}<span>{item.count}</span></button>)}</div>
-      <label className="plant-guide-subcategory"><span>القسم الفرعي</span><select value={subcategory} onChange={(event) => setSubcategory(event.target.value)}><option value="all">كل الأقسام الفرعية</option>{subcategories.map((item) => <option value={item} key={item}>{item}</option>)}</select></label>
+      <div className="plant-guide-category-pills"><button className={category === 'all' ? 'active' : ''} onClick={() => setCategory('all')}>{isArabic ? 'كل النباتات' : 'All plants'} <span>{plants.length}</span></button>{categories.map((item) => <button key={item.name} className={category === item.name ? 'active' : ''} onClick={() => setCategory(item.name)}>{categoryLabel(item.name, lang)}<span>{item.count}</span></button>)}</div>
       {filtered.length ? <div className="plant-guide-grid">{filtered.map((plant) => {
         const accent = accentFor();
-        const primaryClassification = plant.classifications.find((item) => (mainCategory === 'all' || item.mainCategoryAr === mainCategory) && (subcategory === 'all' || item.subcategoryAr === subcategory)) || plant.classifications[0];
         return <div className="plant-guide-card-frame" key={plant.id} style={{ '--plant-accent': accent } as CSSProperties}>
           <Link className="plant-guide-card" href={`/plants/${encodeURIComponent(plant.id)}`}>
-            <PlantImage plant={plant} accent={accent} categoryLabel={primaryClassification?.subcategoryAr} />
-            <div className="plant-guide-card-copy"><span className="plant-guide-card-category">{primaryClassification?.mainCategoryAr || 'تصنيف من القائمة الأصلية'}</span><h3>{plant.nameAr}</h3>{plant.nameEn && <span className="plant-card-name-en" dir="ltr">{plant.nameEn}</span>}<em>{plant.scientificName || 'الاسم العلمي غير موثق بعد'}</em><StatusBadge status={plant.documentationStatus} /><span className="plant-guide-card-bottom">افتح سجل النبات <ChevronLeft size={15} /></span></div>
+            <PlantImage plant={plant} lang={lang} />
+            <div className="plant-guide-card-copy">{plant.categoryAr && <span className="plant-guide-card-category">{categoryLabel(plant.categoryAr, lang)}</span>}<h3>{plant.nameAr}</h3>{plant.nameEn && <span className="plant-card-name-en" dir="ltr">{plant.nameEn}</span>}<em>{plant.scientificName}</em><span className="plant-guide-card-bottom">{isArabic ? 'تفاصيل النبتة' : 'Plant details'} {isArabic ? <ChevronLeft size={15} /> : <ArrowRight size={15} />}</span></div>
           </Link>
-          {plant.image?.sourceUrl ? <a className="plant-guide-image-credit" href={plant.image.sourceUrl} target="_blank" rel="noreferrer">{plant.image.license || 'مصدر الصورة'}{plant.image.credit ? ` · ${plant.image.credit}` : ''}</a> : <span className="plant-guide-image-credit">لا توجد صورة معتمدة لهذا السجل</span>}
         </div>;
-      })}</div> : <div className="plant-guide-empty"><Leaf size={26} /><h3>لم نعثر على نبتة بهذا الاسم</h3><p>جرّب البحث باسم أو قسم فرعي مختلف، أو أزل الفلاتر.</p><button onClick={() => { setSearch(''); setMainCategory('all'); setSubcategory('all'); }}>إظهار كل النباتات</button></div>}
-      <p className="plant-guide-climate-note"><ShieldCheck size={16} />هذا الكتالوج موحد مع النباتات الموجودة في /quotes. يمكن للمشرف إضافة النباتات والأقسام وتعديلها أو حذفها من /admin/plants.</p>
+      })}</div> : <div className="plant-guide-empty"><Leaf size={26} />{plants.length ? <><h3>{isArabic ? 'لم نعثر على نبتة بهذا الاسم' : 'No plants found'}</h3><p>{isArabic ? 'جرّب كلمة بحث أخرى أو أزل مرشح القسم.' : 'Try another search or clear the category filter.'}</p><button onClick={() => { setSearch(''); setCategory('all'); }}>{isArabic ? 'إظهار كل النباتات' : 'Show all plants'}</button></> : <><h3>{isArabic ? 'لا توجد نباتات مضافة بعد' : 'No plants added yet'}</h3><p>{isArabic ? 'عند إضافة النباتات من إدارة دليل النباتات ستظهر تفاصيلها هنا كما أُدخلت.' : 'Plants added in Plant guide management will appear here exactly as entered.'}</p></>}</div>}
     </section>
   </main>;
 }
 
-export function PlantDetailPage() {
+const careFieldsFor = (plant: GuidePlant, lang: GuideLanguage) => {
+  const isArabic = lang === 'ar';
+  return [
+    { key: 'planting-season', label: isArabic ? 'موعد الزراعة' : 'Planting time', value: (isArabic ? plant.plantingSeasonAr : plant.plantingSeasonEn) || '' },
+    { key: 'climate-light', label: isArabic ? 'الطقس والإضاءة' : 'Weather and light', value: (isArabic ? plant.preferredClimateAr : plant.preferredClimateEn) || '' },
+    { key: 'soil', label: isArabic ? 'التربة المناسبة' : 'Suitable soil', value: (isArabic ? plant.soilTypeAr : plant.soilTypeEn) || '' },
+  ].filter((field) => field.value.trim());
+};
+
+export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
+  const isArabic = lang === 'ar';
   const [, params] = useRoute('/plants/:plantId');
   const plants = useCurrentPlants();
   const plant = plants.find((item) => item.id === decodeURIComponent(params?.plantId || ''));
   const cardRef = useRef<HTMLElement | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
-  if (!plant) return <main className="plant-guide-page" dir="rtl" lang="ar"><section className="plant-guide-not-found"><div className="plant-guide-not-found-icon"><Leaf size={30} /></div><span className="plant-guide-kicker">PLANT FILE</span><h1>لم نعثر على هذا السجل</h1><p>قد يكون الرابط قديمًا أو أن السجل غير موجود في القائمة.</p><Link className="plant-guide-home-button" href="/plants"><ArrowRight size={16} /> العودة إلى دليل النباتات</Link></section></main>;
+  if (!plant) return <main className="plant-guide-page" dir={isArabic ? 'rtl' : 'ltr'} lang={lang}><section className="plant-guide-not-found"><div className="plant-guide-not-found-icon"><Leaf size={30} /></div><span className="plant-guide-kicker">{isArabic ? 'سجل النبتة' : 'PLANT RECORD'}</span><h1>{isArabic ? 'لم نعثر على هذا السجل' : 'Plant record not found'}</h1><p>{isArabic ? 'قد يكون الرابط قديمًا أو أن السجل غير موجود في القائمة.' : 'This link may be outdated, or the record is no longer in the list.'}</p><Link className="plant-guide-home-button" href="/plants">{isArabic ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{isArabic ? 'العودة إلى دليل النباتات' : 'Back to plant guide'}</Link></section></main>;
 
-  const references = plant.references || [];
   const accent = accentFor();
   const qrUrl = plantUrl(plant.id);
+  const description = isArabic ? plant.descriptionAr : plant.descriptionEn;
+  const careFields = careFieldsFor(plant, lang);
   const downloadCard = async () => {
     if (!cardRef.current || downloading) return;
     setDownloading(true);
@@ -210,7 +176,7 @@ export function PlantDetailPage() {
     try {
       await document.fonts?.ready;
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
-      const canvas = await html2canvas(cardRef.current, { scale: 3, backgroundColor: '#f4f1e8', useCORS: true, allowTaint: false, logging: false });
+      const canvas = await html2canvas(cardRef.current, { scale: 3, backgroundColor: '#f4f2e9', useCORS: true, allowTaint: false, logging: false });
       const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [148, 105], compress: true });
       const pageWidth = 148;
       const pageHeight = 105;
@@ -221,34 +187,32 @@ export function PlantDetailPage() {
       pdf.save(`qadri-${safeFilename(plant.nameAr)}-plant-card.pdf`);
     } catch (error) {
       console.error('Plant card PDF export failed', error);
-      setDownloadError('تعذر تنزيل البطاقة الآن. أعد المحاولة بعد تحميل الصفحة بالكامل.');
+      setDownloadError(isArabic ? 'تعذر تنزيل البطاقة الآن. أعد المحاولة بعد تحميل الصفحة بالكامل.' : 'The card could not be downloaded. Please try again after the page finishes loading.');
     } finally {
       setDownloading(false);
     }
   };
 
-  return <main className="plant-guide-page plant-detail-page" dir="rtl" lang="ar" style={{ '--plant-accent': accent } as CSSProperties}>
-    <div className="plant-detail-topbar"><Link href="/plants"><ArrowRight size={16} /> العودة إلى دليل النباتات</Link><span>PLANT PASSPORT</span></div>
+  return <main className="plant-guide-page plant-detail-page" dir={isArabic ? 'rtl' : 'ltr'} lang={lang} style={{ '--plant-accent': accent } as CSSProperties}>
+    <div className="plant-detail-topbar"><Link href="/plants">{isArabic ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{isArabic ? 'العودة إلى دليل النباتات' : 'Back to plant guide'}</Link><span>{isArabic ? 'سجل النبتة' : 'PLANT RECORD'}</span></div>
     <section className="plant-detail-hero">
-      <div className="plant-detail-hero-copy"><span className="plant-guide-kicker"><Sprout size={14} /> بطاقة تعريف نباتية</span><h1>{plant.nameAr}</h1>{plant.nameEn && <p className="plant-detail-name-en" dir="ltr">{plant.nameEn}</p>}<em>{plant.scientificName || 'الاسم العلمي غير موثق بعد'}</em><StatusBadge status={plant.documentationStatus} />{plant.identityNote && <p className="plant-identity-note">{plant.identityNote}</p>}<div className="plant-detail-hero-actions"><button className="plant-guide-download-button" onClick={downloadCard} disabled={downloading}><Download size={16} />{downloading ? 'يتم تجهيز البطاقة…' : 'تنزيل بطاقة PDF'}</button><a className="plant-guide-secondary-button" href={qrUrl} target="_blank" rel="noreferrer"><QrCode size={15} /> رابط صفحة النبات</a></div>{downloadError && <p className="plant-guide-download-error" role="alert">{downloadError}</p>}</div>
-      <PlantImage plant={plant} accent={accent} className="plant-detail-main-image" showCategory={false} />
+      <div className="plant-detail-hero-copy"><span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'بطاقة تعريف نباتية' : 'Plant profile'}</span><h1>{plant.nameAr}</h1>{plant.nameEn && <p className="plant-detail-name-en" dir="ltr">{plant.nameEn}</p>}<em>{plant.scientificName}</em>{plant.categoryAr && <span className="plant-detail-category">{categoryLabel(plant.categoryAr, lang)}</span>}<div className="plant-detail-hero-actions"><button className="plant-guide-download-button" onClick={downloadCard} disabled={downloading}><Download size={16} />{downloading ? (isArabic ? 'يتم تجهيز البطاقة…' : 'Preparing card…') : (isArabic ? 'تنزيل بطاقة PDF' : 'Download PDF card')}</button><a className="plant-guide-secondary-button" href={qrUrl} target="_blank" rel="noreferrer"><QrCode size={15} /> {isArabic ? 'رابط صفحة النبات' : 'Plant page link'}</a></div>{downloadError && <p className="plant-guide-download-error" role="alert">{downloadError}</p>}</div>
+      <PlantImage plant={plant} className="plant-detail-main-image" lang={lang} />
     </section>
 
-    <section className="plant-detail-section plant-evidence-descriptions"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><BookOpen size={14} /> محتوى مدعوم بالمراجع</span><h2>الوصف والعناية</h2><p>تُعرض فقط المعلومات التي ترتبط بمصدر في قائمة المراجع أدناه.</p></div><div className="plant-evidence-language-grid"><article><h3>الوصف بالعربية</h3><p>{plant.descriptionAr ? renderCitedText(plant.descriptionAr, references) : <span className="plant-unknown-value">لا توجد معلومات عربية موثقة لهذا الحقل بعد.</span>}</p></article><article dir="ltr"><h3>Description in English</h3><p>{plant.descriptionEn ? renderCitedText(plant.descriptionEn, references) : <span className="plant-unknown-value">No verified English description is available for this record yet.</span>}</p></article></div></section>
+    {description && <section className="plant-detail-section plant-entered-descriptions"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><BookOpen size={14} /> {isArabic ? 'وصف النبتة' : 'Plant description'}</span><h2>{isArabic ? 'الوصف' : 'Description'}</h2></div><div className="plant-evidence-language-grid is-single"><article dir={lang}><h3>{isArabic ? 'الوصف بالعربية' : 'Description in English'}</h3><p>{description}</p></article></div></section>}
 
-    <section className="plant-detail-section plant-evidence-classifications"><div className="plant-detail-section-heading"><span className="plant-guide-kicker">التصنيفات</span><h2>التصنيف المسجل</h2></div>{plant.classifications.length ? <ul>{plant.classifications.map((item, index) => <li key={`${item.mainCategoryAr}-${item.subcategoryAr}-${index}`}>{item.mainCategoryAr} | {item.subcategoryAr}</li>)}</ul> : <p className="plant-unknown-value">لا يوجد تصنيف مسجل لهذا النبات.</p>}</section>
+    {careFields.length > 0 && <section className="plant-detail-section plant-entered-care"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'معلومات العناية' : 'Plant care'}</span><h2>{isArabic ? 'معلومات الزراعة' : 'Growing information'}</h2></div><div className="plant-care-field-grid">{careFields.map((field) => <article key={field.key}><h3>{field.label}</h3><p dir={lang}>{field.value}</p></article>)}</div></section>}
 
-    <section className="plant-detail-region-section"><div><span className="plant-guide-kicker"><MapPin size={14} /> التوزيع والمناطق</span><h2>مناطق موثقة</h2><p>لا تعني مناطق الانتشار الطبيعي بالضرورة أن النبات ملائم للزراعة التجارية فيها.</p></div><div className="plant-evidence-region-columns"><RegionList title="الموطن أو الانتشار الطبيعي" regions={plant.nativeDistribution || []} references={references} /><RegionList title="مناطق زراعة موثقة" regions={plant.cultivationRegions || []} references={references} /></div></section>
-
-    <section className="plant-detail-sources"><span className="plant-guide-kicker"><BookOpen size={14} /> المراجع</span>{references.length ? <div>{references.map((reference) => <a href={reference.url} target="_blank" rel="noreferrer" key={reference.id}><span><strong>[{reference.id}] {reference.title}</strong><small>{reference.sourceType} · {reference.supports.join('، ')}</small></span><ArrowLeft size={13} /></a>)}</div> : <p className="plant-unknown-value">لا توجد مراجع مسجلة لهذا السجل حتى الآن.</p>}{plant.image?.sourceUrl && <a className="plant-image-source-link" href={plant.image.sourceUrl} target="_blank" rel="noreferrer">مصدر الصورة · {plant.image.license || 'الرخصة غير موضحة'}{plant.image.credit ? ` · ${plant.image.credit}` : ''}<ArrowLeft size={13} /></a>}</section>
-
-    <section className="plant-card-download-section"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><QrCode size={14} /> بطاقة قابلة للمشاركة</span><h2>بطاقة تعريف النبات</h2><p>تحتوي البطاقة على الاسم والمعلومات المدعومة المتاحة في هذا السجل.</p></div>
+    <section className="plant-card-download-section"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><QrCode size={14} /> {isArabic ? 'بطاقة قابلة للطباعة' : 'Printable card'}</span><h2>{isArabic ? 'بطاقة تعريف النبات' : 'Plant identification card'}</h2><p>{isArabic ? 'بطاقة مستطيلة أفقية بمقاس A6 ‏(148 × 105 مم)، تعرض البيانات المدخلة فقط.' : 'Landscape A6 card (148 × 105 mm) showing only entered plant details.'}</p></div>
       <article ref={cardRef} className="plant-passport-card" style={{ '--plant-accent': accent } as CSSProperties}>
-        <div className="plant-passport-card-decor"><span className="passport-decor-leaf"><Leaf size={98} strokeWidth={0.75} /></span><span className="passport-decor-number">Q / {plant.id.slice(-5)}</span></div>
-        <div className="plant-passport-card-copy"><span className="plant-passport-brand">بطاقة تعريف نباتية <i>·</i> PLANT PASSPORT</span><h3>{plant.nameAr}</h3>{plant.nameEn && <span dir="ltr">{plant.nameEn}</span>}<em>{plant.scientificName || 'الاسم العلمي غير موثق بعد'}</em><StatusBadge status={plant.documentationStatus} /><p>{plant.descriptionAr || 'لا توجد معلومات موثقة لهذا السجل بعد.'}</p></div>
-        <div className="plant-passport-qr"><div className="plant-passport-qr-frame"><QRCodeSVG value={qrUrl} size={150} level="H" includeMargin title={`رمز QR لصفحة ${plant.nameAr}`} /></div><strong>امسح لفتح صفحة النبات</strong><span dir="ltr">{new URL(qrUrl).host}</span></div>
+        <div className="plant-passport-card-copy"><span className="plant-passport-brand">{isArabic ? 'بطاقة النبتة' : 'Plant card'}</span><h3>{plant.nameAr}</h3>{plant.nameEn && <span className="plant-passport-name-en" dir="ltr">{plant.nameEn}</span>}<em>{plant.scientificName}</em>{plant.categoryAr && <span className="plant-passport-category">{categoryLabel(plant.categoryAr, lang)}</span>}
+          {description && <div className="plant-passport-descriptions"><p dir={lang}>{description}</p></div>}
+          {careFields.length > 0 && <div className="plant-passport-care-grid">{careFields.map((field) => <div className="plant-passport-care-field" key={field.key}><strong>{field.label}</strong><span dir={lang}>{field.value}</span></div>)}</div>}
+        </div>
+        <div className="plant-passport-qr"><div className="plant-passport-qr-frame"><QRCodeSVG value={qrUrl} size={150} level="H" includeMargin title={isArabic ? `رمز QR لصفحة ${plant.nameAr}` : `QR code for ${plant.nameAr}`} /></div><strong>{isArabic ? 'امسح لفتح صفحة النبتة' : 'Scan to open plant page'}</strong></div>
       </article>
     </section>
-    <footer className="plant-detail-bottom"><Link href="/plants"><ArrowRight size={15} /> كل النباتات</Link><Link href="/quotes">طلب عرض سعر لهذه النبتة <ChevronLeft size={15} /></Link></footer>
+    <footer className="plant-detail-bottom"><Link href="/plants">{isArabic ? <ArrowRight size={15} /> : <ArrowLeft size={15} />}{isArabic ? 'كل النباتات' : 'All plants'}</Link><Link href="/quotes">{isArabic ? 'طلب عرض سعر لهذه النبتة' : 'Request a quote for this plant'} {isArabic ? <ChevronLeft size={15} /> : <ArrowRight size={15} />}</Link></footer>
   </main>;
 }
