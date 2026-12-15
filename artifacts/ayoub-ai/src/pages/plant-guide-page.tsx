@@ -175,18 +175,33 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
     setDownloadError('');
     try {
       await document.fonts?.ready;
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
-      const canvas = await html2canvas(cardRef.current, { scale: 3, backgroundColor: '#f4f2e9', useCORS: true, allowTaint: false, logging: false });
-      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [148, 105], compress: true });
-      const pageWidth = 148;
-      const pageHeight = 105;
-      const scale = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
-      const width = canvas.width * scale;
-      const height = canvas.height * scale;
-      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pageWidth - width) / 2, (pageHeight - height) / 2, width, height, undefined, 'FAST');
-      pdf.save(`qadri-${safeFilename(plant.nameAr)}-plant-card.pdf`);
+      const { default: html2canvas } = await import('html2canvas');
+      const canvas = await html2canvas(cardRef.current, {
+        scale: 4,
+        backgroundColor: '#f4f2e9',
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+        onclone: (clonedDocument) => {
+          clonedDocument.querySelector('.plant-passport-card')?.classList.add('plant-passport-card-export');
+        },
+      });
+      const png = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('PNG export failed'));
+        }, 'image/png');
+      });
+      const objectUrl = URL.createObjectURL(png);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `qadri-${safeFilename(plant.nameAr)}-plant-card.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (error) {
-      console.error('Plant card PDF export failed', error);
+      console.error('Plant card PNG export failed', error);
       setDownloadError(isArabic ? 'تعذر تنزيل البطاقة الآن. أعد المحاولة بعد تحميل الصفحة بالكامل.' : 'The card could not be downloaded. Please try again after the page finishes loading.');
     } finally {
       setDownloading(false);
@@ -196,7 +211,19 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
   return <main className="plant-guide-page plant-detail-page" dir={isArabic ? 'rtl' : 'ltr'} lang={lang} style={{ '--plant-accent': accent } as CSSProperties}>
     <div className="plant-detail-topbar"><Link href="/plants">{isArabic ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{isArabic ? 'العودة إلى دليل النباتات' : 'Back to plant guide'}</Link><span>{isArabic ? 'سجل النبتة' : 'PLANT RECORD'}</span></div>
     <section className="plant-detail-hero">
-      <div className="plant-detail-hero-copy"><span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'بطاقة تعريف نباتية' : 'Plant profile'}</span><h1>{plant.nameAr}</h1>{plant.nameEn && <p className="plant-detail-name-en" dir="ltr">{plant.nameEn}</p>}<em>{plant.scientificName}</em>{plant.categoryAr && <span className="plant-detail-category">{categoryLabel(plant.categoryAr, lang)}</span>}<div className="plant-detail-hero-actions"><button className="plant-guide-download-button" onClick={downloadCard} disabled={downloading}><Download size={16} />{downloading ? (isArabic ? 'يتم تجهيز البطاقة…' : 'Preparing card…') : (isArabic ? 'تنزيل بطاقة PDF' : 'Download PDF card')}</button><a className="plant-guide-secondary-button" href={qrUrl} target="_blank" rel="noreferrer"><QrCode size={15} /> {isArabic ? 'رابط صفحة النبات' : 'Plant page link'}</a></div>{downloadError && <p className="plant-guide-download-error" role="alert">{downloadError}</p>}</div>
+      <div className="plant-detail-hero-copy">
+        <span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'بطاقة تعريف نباتية' : 'Plant profile'}</span>
+        <h1>{plant.nameAr}</h1>
+        {plant.nameEn && <p className="plant-detail-name-en" dir="ltr">{plant.nameEn}</p>}
+        <em>{plant.scientificName}</em>
+        {plant.categoryAr && <span className="plant-detail-category">{categoryLabel(plant.categoryAr, lang)}</span>}
+        <div className="plant-detail-hero-actions">
+          <button className="plant-guide-download-button" onClick={downloadCard} disabled={downloading}>
+            <Download size={16} />{downloading ? (isArabic ? 'يتم تجهيز البطاقة…' : 'Preparing card…') : (isArabic ? 'تنزيل البطاقة' : 'Download card')}
+          </button>
+        </div>
+        {downloadError && <p className="plant-guide-download-error" role="alert">{downloadError}</p>}
+      </div>
       <PlantImage plant={plant} className="plant-detail-main-image" lang={lang} />
     </section>
 
@@ -204,13 +231,14 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
 
     {careFields.length > 0 && <section className="plant-detail-section plant-entered-care"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'معلومات العناية' : 'Plant care'}</span><h2>{isArabic ? 'معلومات الزراعة' : 'Growing information'}</h2></div><div className="plant-care-field-grid">{careFields.map((field) => <article key={field.key}><h3>{field.label}</h3><p dir={lang}>{field.value}</p></article>)}</div></section>}
 
-    <section className="plant-card-download-section"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><QrCode size={14} /> {isArabic ? 'بطاقة قابلة للطباعة' : 'Printable card'}</span><h2>{isArabic ? 'بطاقة تعريف النبات' : 'Plant identification card'}</h2><p>{isArabic ? 'بطاقة مستطيلة أفقية بمقاس A6 ‏(148 × 105 مم)، تعرض البيانات المدخلة فقط.' : 'Landscape A6 card (148 × 105 mm) showing only entered plant details.'}</p></div>
+    <section className="plant-card-download-section"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><QrCode size={14} /> {isArabic ? 'بطاقة قابلة للتنزيل' : 'Downloadable card'}</span><h2>{isArabic ? 'بطاقة تعريف النبات' : 'Plant identification card'}</h2><p>{isArabic ? 'بطاقة PNG أفقية بمقاس A6 ‏(148 × 105 مم): الاسم العربي، والإنجليزي عند إدخاله، والاسم العلمي، ورمز QR فقط.' : 'Landscape A6 PNG: Arabic name, English name when entered, scientific name, and QR code only.'}</p></div>
       <article ref={cardRef} className="plant-passport-card" style={{ '--plant-accent': accent } as CSSProperties}>
-        <div className="plant-passport-card-copy"><span className="plant-passport-brand">{isArabic ? 'بطاقة النبتة' : 'Plant card'}</span><h3>{plant.nameAr}</h3>{plant.nameEn && <span className="plant-passport-name-en" dir="ltr">{plant.nameEn}</span>}<em>{plant.scientificName}</em>{plant.categoryAr && <span className="plant-passport-category">{categoryLabel(plant.categoryAr, lang)}</span>}
-          {description && <div className="plant-passport-descriptions"><p dir={lang}>{description}</p></div>}
-          {careFields.length > 0 && <div className="plant-passport-care-grid">{careFields.map((field) => <div className="plant-passport-care-field" key={field.key}><strong>{field.label}</strong><span dir={lang}>{field.value}</span></div>)}</div>}
+        <div className="plant-passport-card-copy">
+          <h3>{plant.nameAr}</h3>
+          {plant.nameEn && <span className="plant-passport-name-en" dir="ltr">{plant.nameEn}</span>}
+          <em>{plant.scientificName}</em>
         </div>
-        <div className="plant-passport-qr"><div className="plant-passport-qr-frame"><QRCodeSVG value={qrUrl} size={150} level="H" includeMargin title={isArabic ? `رمز QR لصفحة ${plant.nameAr}` : `QR code for ${plant.nameAr}`} /></div><strong>{isArabic ? 'امسح لفتح صفحة النبتة' : 'Scan to open plant page'}</strong></div>
+        <div className="plant-passport-qr"><div className="plant-passport-qr-frame"><QRCodeSVG value={qrUrl} size={256} level="H" includeMargin title={isArabic ? `رمز QR لصفحة ${plant.nameAr}` : `QR code for ${plant.nameAr}`} /></div></div>
       </article>
     </section>
     <footer className="plant-detail-bottom"><Link href="/plants">{isArabic ? <ArrowRight size={15} /> : <ArrowLeft size={15} />}{isArabic ? 'كل النباتات' : 'All plants'}</Link><Link href="/quotes">{isArabic ? 'طلب عرض سعر لهذه النبتة' : 'Request a quote for this plant'} {isArabic ? <ChevronLeft size={15} /> : <ArrowRight size={15} />}</Link></footer>

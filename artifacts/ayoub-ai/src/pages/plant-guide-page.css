@@ -71,3 +71,14 @@
 .plant-evidence-language-grid.is-single{grid-template-columns:minmax(0,1fr)}.plant-guide-page[dir="ltr"] .plant-guide-list-copy,.plant-guide-page[dir="ltr"] .plant-guide-catalog-head,.plant-guide-page[dir="ltr"] .plant-guide-card-copy,.plant-guide-page[dir="ltr"] .plant-detail-hero-copy,.plant-guide-page[dir="ltr"] .plant-detail-section-heading{text-align:left}.plant-guide-page[dir="ltr"] .plant-guide-card em,.plant-guide-page[dir="ltr"] .plant-detail-hero-copy>em{ text-align:left }
 
 .plant-guide-page[dir="ltr"] .plant-detail-hero-copy h1,.plant-guide-page[dir="ltr"] .plant-guide-card h3,.plant-guide-page[dir="ltr"] .plant-passport-card-copy h3{direction:rtl;text-align:right}
+
+
+/* Export the card as a crisp, fixed-size landscape A6 PNG on every viewport. */
+.plant-passport-card-export{width:148mm!important;height:105mm!important;min-height:0!important;aspect-ratio:auto!important;grid-template-columns:minmax(0,1fr) 42mm!important;gap:7mm!important;align-items:stretch!important;padding:9mm!important;border-radius:4mm!important;box-sizing:border-box!important}
+.plant-passport-card-export .plant-passport-card-copy{display:flex!important;min-width:0;flex-direction:column;justify-content:center;align-items:flex-start;gap:5mm;overflow:hidden;padding:0!important}
+.plant-passport-card-export .plant-passport-card-copy h3{max-width:100%;margin:0;color:#020618;font-size:28px;line-height:1.25;letter-spacing:-.02em;overflow-wrap:anywhere}
+.plant-passport-card-export .plant-passport-name-en{max-width:100%;margin:0;color:#526078;font-size:18px;line-height:1.4;overflow-wrap:anywhere}
+.plant-passport-card-export .plant-passport-card-copy>em{max-width:100%;margin:0;color:#4b5668;font-size:14px;line-height:1.4;text-align:left;direction:ltr;overflow-wrap:anywhere}
+.plant-passport-card-export .plant-passport-qr{display:flex!important;width:100%;height:auto;aspect-ratio:1;align-self:center;min-width:0;flex-direction:column;justify-content:center;align-items:center;gap:0;padding:2mm;border:1px solid #29364a17;border-radius:3mm;background:#fff;box-sizing:border-box;text-align:center}
+.plant-passport-card-export .plant-passport-qr-frame{width:34mm;height:34mm;aspect-ratio:1;padding:0;background:#fff}
+.plant-passport-card-export .plant-passport-qr-frame svg{display:block;width:100%;height:100%}
