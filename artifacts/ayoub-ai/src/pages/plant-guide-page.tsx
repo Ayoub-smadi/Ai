@@ -76,7 +76,6 @@ export function PlantGuideHomeFeature({ lang }: { lang: 'ar' | 'en' }) {
       <div className="plant-guide-home-copy">
         <span className="plant-guide-kicker"><img className="plant-guide-brand-logo" src="/plant-guide-logo.png" alt="" /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</span>
         <h2 id="plant-guide-home-title">{isArabic ? 'دليل النباتات الشامل لكل ما تحتاجه نباتاتك' : 'Your complete plant guide.'}</h2>
-        <p>{isArabic ? 'يعرض سجل كل نبتة الأسماء والوصف ومعلومات العناية التي أضافها صاحب المشتل فقط. الحقول الفارغة لا تُملأ بتخمينات.' : 'Each plant record shows only names, descriptions, and care details entered by the nursery owner. Blank fields stay blank.'}</p>
         <div className="plant-guide-region-chips" aria-label={isArabic ? 'معلومات الدليل' : 'Guide information'}>
           <span><BookOpen size={12} />{isArabic ? 'سجل ثنائي اللغة' : 'Bilingual plant records'}</span>
         </div>
