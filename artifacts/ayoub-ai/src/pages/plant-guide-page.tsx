@@ -81,7 +81,6 @@ export function PlantGuideHomeFeature({ lang }: { lang: 'ar' | 'en' }) {
           <span><BookOpen size={12} />{isArabic ? 'سجل ثنائي اللغة' : 'Bilingual plant records'}</span>
         </div>
         <Link className="plant-guide-home-button" href="/plants">{isArabic ? 'تصفّح النباتات' : 'Browse plants'} {isArabic ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}</Link>
-        <small>{isArabic ? 'الاسم الإنجليزي والوصف ومعلومات العناية اختيارية.' : 'English names, descriptions, and care details are optional.'}</small>
       </div>
       <div className="plant-guide-home-qr-stage">
         <div className="plant-guide-home-orbit plant-guide-home-orbit-one" />
