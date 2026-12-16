@@ -75,7 +75,7 @@ export function PlantGuideHomeFeature({ lang }: { lang: 'ar' | 'en' }) {
     <div className="plant-guide-home-shell">
       <div className="plant-guide-home-copy">
         <span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</span>
-        <h2 id="plant-guide-home-title">{isArabic ? 'بيانات نبتتك.' : 'Your plant, your details.'}<br /><span>{isArabic ? 'كما أُدخلت تمامًا.' : 'Exactly as entered.'}</span></h2>
+        <h2 id="plant-guide-home-title">{isArabic ? 'دليل نباتاتك.' : 'Your plant guide.'}</h2>
         <p>{isArabic ? 'يعرض سجل كل نبتة الأسماء والوصف ومعلومات العناية التي أضافها صاحب المشتل فقط. الحقول الفارغة لا تُملأ بتخمينات.' : 'Each plant record shows only names, descriptions, and care details entered by the nursery owner. Blank fields stay blank.'}</p>
         <div className="plant-guide-region-chips" aria-label={isArabic ? 'معلومات الدليل' : 'Guide information'}>
           <span><BookOpen size={12} />{isArabic ? 'سجل ثنائي اللغة' : 'Bilingual plant records'}</span>
@@ -119,17 +119,15 @@ export function PlantGuidePage({ lang }: { lang: GuideLanguage }) {
       <div className="plant-guide-list-hero-inner">
         <div className="plant-guide-list-copy">
           <div className="plant-guide-kicker"><BookOpen size={14} /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</div>
-          <h1>{isArabic ? <>دليل النباتات.<br /><span>كما أُدخلت.</span></> : <>Plant records.<br /><span>Exactly as entered.</span></>}</h1>
-          <p>{isArabic ? 'يعرض كل سجل ما أُدخل لهذه النبتة فقط. الحقول الاختيارية الفارغة لا تظهر ولا تُستبدل بمعلومات افتراضية.' : 'Each record shows only the details entered for that plant. Blank optional fields stay blank; nothing is filled in automatically.'}</p>
-          <div className="plant-guide-list-stats"><span><strong>{plants.length}</strong> {isArabic ? 'نبتة' : 'plants'}</span><span>{isArabic ? 'الأقسام مرتبطة بالنباتات المضافة' : 'Categories come from added plants'}</span><span>{isArabic ? 'عربي وإنجليزي' : 'Arabic and English'}</span></div>
+          <h1>{isArabic ? 'دليل النباتات.' : 'Plant records.'}</h1>
         </div>
-        <div className="plant-guide-list-hero-art" aria-hidden="true"><div className="guide-art-disc"><Leaf size={80} strokeWidth={0.9} /></div><span className="guide-art-label guide-art-label-top">{isArabic ? 'سجل النبتة' : 'PLANT RECORD'}</span><span className="guide-art-label guide-art-label-bottom">{isArabic ? 'تفاصيل أدخلها المستخدم' : 'OWNER-ENTERED DETAILS'}</span><i className="guide-art-ring guide-art-ring-one" /><i className="guide-art-ring guide-art-ring-two" /></div>
+        <div className="plant-guide-list-hero-art" aria-hidden="true"><div className="guide-art-disc"><Leaf size={80} strokeWidth={0.9} /></div><i className="guide-art-ring guide-art-ring-one" /><i className="guide-art-ring guide-art-ring-two" /></div>
       </div>
     </section>
 
     <section className="plant-guide-catalog-wrap">
       <div className="plant-guide-catalog-head">
-        <div><span className="plant-guide-kicker">{isArabic ? 'كتالوج النباتات' : 'PLANT CATALOG'}</span><h2>{isArabic ? 'اكتشف نبتتك' : 'Find your plant'}</h2><p>{isArabic ? 'الأسماء والتفاصيل المعروضة هي البيانات التي أُدخلت لكل سجل.' : 'Names and details shown here are the values entered for each record.'}</p></div>
+        <div><span className="plant-guide-kicker">{isArabic ? 'كتالوج النباتات' : 'PLANT CATALOG'}</span><h2>{isArabic ? 'اكتشف نبتتك' : 'Find your plant'}</h2></div>
         <label className="plant-guide-search"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isArabic ? 'ابحث بالاسم أو التصنيف…' : 'Search name or category…'} aria-label={isArabic ? 'ابحث في النباتات' : 'Search plants'} /><span>{filtered.length}</span>{search && <button type="button" onClick={() => setSearch('')} aria-label={isArabic ? 'مسح البحث' : 'Clear search'}><X size={14} /></button>}</label>
       </div>
       <div className="plant-guide-category-pills"><button className={category === 'all' ? 'active' : ''} onClick={() => setCategory('all')}>{isArabic ? 'كل النباتات' : 'All plants'} <span>{plants.length}</span></button>{categories.map((item) => <button key={item.name} className={category === item.name ? 'active' : ''} onClick={() => setCategory(item.name)}>{categoryLabel(item.name, lang)}<span>{item.count}</span></button>)}</div>
@@ -141,7 +139,7 @@ export function PlantGuidePage({ lang }: { lang: GuideLanguage }) {
             <div className="plant-guide-card-copy">{plant.categoryAr && <span className="plant-guide-card-category">{categoryLabel(plant.categoryAr, lang)}</span>}<h3>{plant.nameAr}</h3>{plant.nameEn && <span className="plant-card-name-en" dir="ltr">{plant.nameEn}</span>}<em>{plant.scientificName}</em><span className="plant-guide-card-bottom">{isArabic ? 'تفاصيل النبتة' : 'Plant details'} {isArabic ? <ChevronLeft size={15} /> : <ArrowRight size={15} />}</span></div>
           </Link>
         </div>;
-      })}</div> : <div className="plant-guide-empty"><Leaf size={26} />{plants.length ? <><h3>{isArabic ? 'لم نعثر على نبتة بهذا الاسم' : 'No plants found'}</h3><p>{isArabic ? 'جرّب كلمة بحث أخرى أو أزل مرشح القسم.' : 'Try another search or clear the category filter.'}</p><button onClick={() => { setSearch(''); setCategory('all'); }}>{isArabic ? 'إظهار كل النباتات' : 'Show all plants'}</button></> : <><h3>{isArabic ? 'لا توجد نباتات مضافة بعد' : 'No plants added yet'}</h3><p>{isArabic ? 'عند إضافة النباتات من إدارة دليل النباتات ستظهر تفاصيلها هنا كما أُدخلت.' : 'Plants added in Plant guide management will appear here exactly as entered.'}</p></>}</div>}
+      })}</div> : <div className="plant-guide-empty"><Leaf size={26} />{plants.length ? <><h3>{isArabic ? 'لم نعثر على نبتة بهذا الاسم' : 'No plants found'}</h3><p>{isArabic ? 'جرّب كلمة بحث أخرى أو أزل مرشح القسم.' : 'Try another search or clear the category filter.'}</p><button onClick={() => { setSearch(''); setCategory('all'); }}>{isArabic ? 'إظهار كل النباتات' : 'Show all plants'}</button></> : <><h3>{isArabic ? 'لا توجد نباتات مضافة بعد' : 'No plants added yet'}</h3><p>{isArabic ? 'عند إضافة النباتات من إدارة دليل النباتات ستظهر هنا.' : 'Plants added in Plant guide management will appear here.'}</p></>}</div>}
     </section>
   </main>;
 }
@@ -246,6 +244,6 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
         {plant.imageUrl && <div className="plant-passport-photo"><img src={plant.imageUrl} alt={plant.nameAr} loading="eager" /></div>}
       </article>
     </section>
-    <footer className="plant-detail-bottom"><Link href="/plants">{isArabic ? <ArrowRight size={15} /> : <ArrowLeft size={15} />}{isArabic ? 'كل النباتات' : 'All plants'}</Link><Link href="/quotes">{isArabic ? 'طلب عرض سعر لهذه النبتة' : 'Request a quote for this plant'} {isArabic ? <ChevronLeft size={15} /> : <ArrowRight size={15} />}</Link></footer>
+    <footer className="plant-detail-bottom"><Link href="/plants">{isArabic ? <ArrowRight size={15} /> : <ArrowLeft size={15} />}{isArabic ? 'كل النباتات' : 'All plants'}</Link><Link href={`/quotes?plantId=${encodeURIComponent(plant.id)}`}>{isArabic ? 'طلب عرض سعر لهذه النبتة' : 'Request a quote for this plant'} {isArabic ? <ChevronLeft size={15} /> : <ArrowRight size={15} />}</Link></footer>
   </main>;
 }

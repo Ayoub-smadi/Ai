@@ -12,6 +12,7 @@ export type QuoteRequest = {
   createdAt: string;
   customerName: string;
   phone: string;
+  phoneCountry?: 'JO' | 'QA' | 'SA';
   fulfillment: 'delivery' | 'pickup';
   region: string;
   items: QuoteRequestItem[];
