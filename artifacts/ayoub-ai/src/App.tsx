@@ -1200,8 +1200,8 @@ function AdminLoginPage() {
             <div className="eyebrow">QADRI AI / ADMIN</div>
             <h1>تسجيل دخول الإدارة</h1>
             <p className="page-desc">ادخل إلى لوحة التحكم لإدارة هوية الموقع ومحتواه.</p>
-            <div className="field"><label htmlFor="admin-username">اسم المستخدم</label><input id="admin-username" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required /></div>
-            <div className="field"><label htmlFor="admin-password">كلمة السر</label><input id="admin-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required /></div>
+            <div className="field"><label htmlFor="admin-username">اسم المستخدم</label><input id="admin-username" dir="ltr" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required /></div>
+            <div className="field"><label htmlFor="admin-password">كلمة السر</label><input id="admin-password" dir="ltr" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} required /></div>
             {error && <p className="admin-error" role="alert">{error}</p>}
             <button className="btn" type="submit">دخول لوحة التحكم <ArrowRight size={15} /></button>
             <Link className="admin-back-link" href="/">العودة إلى الموقع</Link>
