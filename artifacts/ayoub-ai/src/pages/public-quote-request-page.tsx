@@ -197,7 +197,7 @@ export default function PublicQuoteRequestPage() {
           </section>
 
           <form className="plant-quote-panel plant-quote-form" onSubmit={submit}>
-            <div className="plant-quote-panel-heading"><div><span className="plant-quote-eyebrow">بيانات التواصل</span><h2>أين نرسل عرض السعر؟</h2></div></div>
+            <div className="plant-quote-panel-heading"><div><span className="plant-quote-eyebrow">بيانات التواصل</span><h2>سيُرسل عرض السعر إلى رقم الواتساب المختار، وسيتم الرد خلال 48 ساعة من وقت طلب عرض السعر.</h2></div></div>
             <label className="plant-quote-field">الاسم الكامل <span>*</span><input value={customerName} onChange={(event) => setCustomerName(event.target.value)} required maxLength={120} autoComplete="name" placeholder="اكتب اسمك" /></label>
             <div className="plant-quote-phone-row">
               <label className="plant-quote-field">الدولة <span>*</span><select value={phoneCountry} onChange={(event) => { setPhoneCountry(event.target.value as PhoneCountry); setPhoneTouched(false); }} required>
@@ -214,7 +214,6 @@ export default function PublicQuoteRequestPage() {
             </fieldset>
             {fulfillment === 'delivery' && <label className="plant-quote-field">منطقة التوصيل <span>*</span><input value={region} onChange={(event) => setRegion(event.target.value)} required maxLength={160} autoComplete="street-address" placeholder="الدولة، المدينة، والمنطقة أو الحي" /></label>}
             <button type="submit" className="plant-quote-primary-button plant-quote-submit" disabled={!cart.length || !customerName.trim() || !normalizedPhone || !fulfillment || (fulfillment === 'delivery' && !region.trim())}>إرسال طلب عرض السعر <ArrowLeft size={16} /></button>
-            <p className="plant-quote-required-note">الحقول المطلوبة مميّزة بعلامة *</p>
           </form>
         </div>
       </section>}
