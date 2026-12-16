@@ -155,7 +155,7 @@ export default function PublicQuoteRequestPage() {
       <Link className="plant-quote-primary-button" href="/plants">العودة إلى دليل النباتات</Link>
     </section> : <>
       <section className="plant-quote-hero">
-        <h1>اختر نباتاتك، وسنجهّز لك عرض السعر</h1>
+        <h1>اختر نباتاتك، وسنجهّز لك عرض السعر من السوق الأردني</h1>
         <p>اختر النباتات المتاحة، حدّد الكمية والحجم أو الارتفاع، ثم أرسل بيانات التواصل والاستلام.</p>
         <div className="plant-quote-steps"><span className={!checkoutOpen ? 'active' : ''}>١ <b>اختيار النباتات</b></span><i /><span className={checkoutOpen ? 'active' : ''}>٢ <b>بيانات الطلب</b></span></div>
       </section>
