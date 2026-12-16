@@ -180,6 +180,8 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
       const { default: html2canvas } = await import('html2canvas');
       const canvas = await html2canvas(cardRef.current, {
         scale: 1,
+        windowWidth: 1280,
+        windowHeight: 720,
         backgroundColor: '#f4f2e9',
         useCORS: true,
         allowTaint: false,
@@ -229,11 +231,11 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
       <PlantImage plant={plant} className="plant-detail-main-image" lang={lang} />
     </section>
 
-    {description && <section className="plant-detail-section plant-entered-descriptions"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><BookOpen size={14} /> {isArabic ? 'وصف النبتة' : 'Plant description'}</span><h2>{isArabic ? 'الوصف' : 'Description'}</h2></div><div className="plant-evidence-language-grid is-single"><article dir={lang}><h3>{isArabic ? 'الوصف بالعربية' : 'Description in English'}</h3><p>{description}</p></article></div></section>}
+    {description && <section className="plant-detail-section plant-entered-descriptions"><div className="plant-evidence-language-grid is-single"><article dir={lang}><p>{description}</p></article></div></section>}
 
     {careFields.length > 0 && <section className="plant-detail-section plant-entered-care"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'معلومات العناية' : 'Plant care'}</span><h2>{isArabic ? 'معلومات الزراعة' : 'Growing information'}</h2></div><div className="plant-care-field-grid">{careFields.map((field) => <article key={field.key}><h3>{field.label}</h3><p dir={lang}>{field.value}</p></article>)}</div></section>}
 
-    <section className="plant-card-download-section"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><QrCode size={14} /> {isArabic ? 'بطاقة قابلة للتنزيل' : 'Downloadable card'}</span><h2>{isArabic ? 'بطاقة تعريف النبات' : 'Plant identification card'}</h2><p>{isArabic ? 'بطاقة PNG أفقية بقياس 644 × 158 بكسل: رمز QR يسارًا، والأسماء في الوسط، وصورة النبتة بحجم QR يمينًا.' : '644 × 158 px PNG: QR on the left, plant names in the center, and a QR-sized plant photo on the right.'}</p></div>
+    <section className="plant-card-download-section"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><QrCode size={14} /> {isArabic ? 'بطاقة قابلة للتنزيل' : 'Downloadable card'}</span><h2>{isArabic ? 'بطاقة تعريف النبات' : 'Plant identification card'}</h2></div>
       <article ref={cardRef} className={`plant-passport-card${plant.imageUrl ? ' has-plant-photo' : ''}`} dir="ltr" style={{ '--plant-accent': accent } as CSSProperties}>
         <div className="plant-passport-qr"><div className="plant-passport-qr-frame"><QRCodeSVG value={qrUrl} size={256} level="H" includeMargin title={isArabic ? `رمز QR لصفحة ${plant.nameAr}` : `QR code for ${plant.nameAr}`} /></div></div>
         <div className="plant-passport-card-copy">

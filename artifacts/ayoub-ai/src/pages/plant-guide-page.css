@@ -174,3 +174,42 @@
   .plant-card-download-section { width: 170.4mm !important; max-width: none !important; padding: 0 !important; margin: 0 auto !important; }
   .plant-passport-card:not(.plant-passport-card-export) { width: 170.4mm !important; height: 41.8mm !important; max-width: none !important; aspect-ratio: auto !important; }
 }
+
+
+/* Keep each name on its own line in the fixed-size PNG export. */
+.plant-passport-card.plant-passport-card-export .plant-passport-card-copy {
+  min-height: 0 !important;
+  max-height: 100% !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  overflow: hidden !important;
+  direction: rtl !important;
+  text-align: center !important;
+}
+.plant-passport-card.plant-passport-card-export .plant-passport-card-copy h3 {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 !important;
+  font-size: 20px !important;
+  line-height: 1.35 !important;
+  letter-spacing: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+  text-align: center !important;
+  direction: rtl !important;
+}
+.plant-passport-card.plant-passport-card-export .plant-passport-name-en,
+.plant-passport-card.plant-passport-card-export .plant-passport-card-copy > em {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 !important;
+  line-height: 1.35 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+  text-align: center !important;
+}
+.plant-passport-card.plant-passport-card-export .plant-passport-name-en { font-size: 13px !important; direction: ltr !important; }
+.plant-passport-card.plant-passport-card-export .plant-passport-card-copy > em { font-size: 12px !important; direction: ltr !important; }
