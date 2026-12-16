@@ -74,8 +74,8 @@ export function PlantGuideHomeFeature({ lang }: { lang: 'ar' | 'en' }) {
   return <section className="plant-guide-home-section" aria-labelledby="plant-guide-home-title" dir={isArabic ? 'rtl' : 'ltr'}>
     <div className="plant-guide-home-shell">
       <div className="plant-guide-home-copy">
-        <span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</span>
-        <h2 id="plant-guide-home-title">{isArabic ? 'دليل نباتاتك.' : 'Your plant guide.'}</h2>
+        <span className="plant-guide-kicker"><img className="plant-guide-brand-logo" src="/plant-guide-logo.png" alt="" /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</span>
+        <h2 id="plant-guide-home-title">{isArabic ? 'دليل النباتات الشامل لكل ما تحتاجه نباتاتك' : 'Your complete plant guide.'}</h2>
         <p>{isArabic ? 'يعرض سجل كل نبتة الأسماء والوصف ومعلومات العناية التي أضافها صاحب المشتل فقط. الحقول الفارغة لا تُملأ بتخمينات.' : 'Each plant record shows only names, descriptions, and care details entered by the nursery owner. Blank fields stay blank.'}</p>
         <div className="plant-guide-region-chips" aria-label={isArabic ? 'معلومات الدليل' : 'Guide information'}>
           <span><BookOpen size={12} />{isArabic ? 'سجل ثنائي اللغة' : 'Bilingual plant records'}</span>
@@ -118,10 +118,10 @@ export function PlantGuidePage({ lang }: { lang: GuideLanguage }) {
     <section className="plant-guide-list-hero">
       <div className="plant-guide-list-hero-inner">
         <div className="plant-guide-list-copy">
-          <div className="plant-guide-kicker"><BookOpen size={14} /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</div>
-          <h1>{isArabic ? 'دليل النباتات.' : 'Plant records.'}</h1>
+          <div className="plant-guide-kicker"><img className="plant-guide-brand-logo" src="/plant-guide-logo.png" alt="" /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</div>
+          <h1>{isArabic ? 'دليل النباتات الشامل لكل ما تحتاجه نباتاتك' : 'Your complete plant guide.'}</h1>
         </div>
-        <div className="plant-guide-list-hero-art" aria-hidden="true"><div className="guide-art-disc"><Leaf size={80} strokeWidth={0.9} /></div><i className="guide-art-ring guide-art-ring-one" /><i className="guide-art-ring guide-art-ring-two" /></div>
+        <div className="plant-guide-list-hero-art" aria-hidden="true"><img className="plant-guide-hero-logo" src="/growth.png" alt="" /><i className="guide-art-ring guide-art-ring-one" /><i className="guide-art-ring guide-art-ring-two" /></div>
       </div>
     </section>
 

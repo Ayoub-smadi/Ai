@@ -213,3 +213,12 @@
 }
 .plant-passport-card.plant-passport-card-export .plant-passport-name-en { font-size: 13px !important; direction: ltr !important; }
 .plant-passport-card.plant-passport-card-export .plant-passport-card-copy > em { font-size: 12px !important; direction: ltr !important; }
+
+/* Custom plant guide brand mark */
+.plant-guide-brand-logo{width:24px;height:24px;display:block;object-fit:contain}
+
+/* Growth logo in plant guide hero */
+.plant-guide-hero-logo{width:202px;height:202px;display:block;object-fit:contain;filter:drop-shadow(0 35px 55px #02061859)}
+
+/* Refined border for the growth logo */
+.plant-guide-hero-logo{box-sizing:border-box;padding:10px;border:1px solid #e6e1c355;border-radius:24px;background:#ffffff08}
