@@ -121,7 +121,7 @@ export function PlantGuidePage({ lang }: { lang: GuideLanguage }) {
           <div className="plant-guide-kicker"><img className="plant-guide-brand-logo" src="/plant-guide-logo.png" alt="" /> {isArabic ? 'دليل النباتات' : 'Plant guide'}</div>
           <h1>{isArabic ? 'دليل النباتات الشامل لكل ما تحتاجه نباتاتك' : 'Your complete plant guide.'}</h1>
         </div>
-        <div className="plant-guide-list-hero-art" aria-hidden="true"><img className="plant-guide-hero-logo" src="/growth.png" alt="" /><i className="guide-art-ring guide-art-ring-one" /><i className="guide-art-ring guide-art-ring-two" /></div>
+        <div className="plant-guide-list-hero-art" aria-hidden="true"><img className="plant-guide-hero-logo" src="/growth.png" alt="" /></div>
       </div>
     </section>
 
