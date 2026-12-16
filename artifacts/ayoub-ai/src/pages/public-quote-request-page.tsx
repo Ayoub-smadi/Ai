@@ -5,7 +5,6 @@ import type { QuoteCatalogCategory, QuoteCatalogItem } from '@/data/quote-catalo
 import { getUserAddedManagedPlants } from '@/data/managed-plants';
 import { resolveQuoteRequestImage, submitQuoteRequest, type QuoteRequestItem } from '@/data/quote-requests';
 import { normalizeContactPhone, type ContactPhoneCountry } from '@/lib/phone-validation';
-import QuoteDeliveryLogo from '@/components/quote-delivery-logo';
 import './public-quote-request-page.css';
 
 type CartItem = QuoteRequestItem & { productId: string };
@@ -144,7 +143,6 @@ export default function PublicQuoteRequestPage() {
   return <main className="plant-quote-page" dir="rtl">
     <nav className="plant-quote-header" aria-label="التنقل في صفحة التسعير">
       <Link className="plant-quote-back-link" href="/plants"><ArrowLeft size={16} /> دليل النباتات</Link>
-      <div className="plant-quote-brand plant-quote-brand-scene"><QuoteDeliveryLogo /></div>
       <span className="plant-quote-step-label">طلب تسعير النباتات</span>
     </nav>
 
