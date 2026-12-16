@@ -231,7 +231,7 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
       <PlantImage plant={plant} className="plant-detail-main-image" lang={lang} />
     </section>
 
-    {description && <section className="plant-detail-section plant-entered-descriptions"><div className="plant-evidence-language-grid is-single"><article dir={lang}><p>{description}</p></article></div></section>}
+    {description && <section className="plant-detail-section plant-entered-descriptions"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><BookOpen size={14} /> {isArabic ? 'وصف النبتة' : 'Plant description'}</span><h2>{isArabic ? 'الوصف' : 'Description'}</h2></div><div className="plant-evidence-language-grid is-single"><article dir={lang}><p>{description}</p></article></div></section>}
 
     {careFields.length > 0 && <section className="plant-detail-section plant-entered-care"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'معلومات العناية' : 'Plant care'}</span><h2>{isArabic ? 'معلومات الزراعة' : 'Growing information'}</h2></div><div className="plant-care-field-grid">{careFields.map((field) => <article key={field.key}><h3>{field.label}</h3><p dir={lang}>{field.value}</p></article>)}</div></section>}
 
