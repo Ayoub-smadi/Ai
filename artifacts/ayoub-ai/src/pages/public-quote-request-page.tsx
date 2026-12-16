@@ -142,11 +142,11 @@ export default function PublicQuoteRequestPage() {
   const totalUnits = cart.reduce((total, item) => total + item.quantity, 0);
 
   return <main className="plant-quote-page" dir="rtl">
-    <header className="plant-quote-header">
+    <nav className="plant-quote-header" aria-label="التنقل في صفحة التسعير">
       <Link className="plant-quote-back-link" href="/plants"><ArrowLeft size={16} /> دليل النباتات</Link>
-      <div className="plant-quote-brand"><QuoteDeliveryLogo /></div>
+      <div className="plant-quote-brand plant-quote-brand-scene"><QuoteDeliveryLogo /></div>
       <span className="plant-quote-step-label">طلب تسعير النباتات</span>
-    </header>
+    </nav>
 
     {submittedId ? <section className="plant-quote-success">
       <div className="plant-quote-success-icon"><Check size={27} /></div>
@@ -157,7 +157,6 @@ export default function PublicQuoteRequestPage() {
       <Link className="plant-quote-primary-button" href="/plants">العودة إلى دليل النباتات</Link>
     </section> : <>
       <section className="plant-quote-hero">
-        <span className="plant-quote-eyebrow">QADRI NURSERY · PLANT REQUEST</span>
         <h1>اختر نباتاتك، وسنجهّز لك عرض السعر</h1>
         <p>اختر النباتات المتاحة، حدّد الكمية والحجم أو الارتفاع، ثم أرسل بيانات التواصل والاستلام.</p>
         <div className="plant-quote-steps"><span className={!checkoutOpen ? 'active' : ''}>١ <b>اختيار النباتات</b></span><i /><span className={checkoutOpen ? 'active' : ''}>٢ <b>بيانات الطلب</b></span></div>

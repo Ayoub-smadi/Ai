@@ -28,3 +28,17 @@
 @keyframes qdl-wave{0%,54%,100%{transform:rotate(0)}59%,68%{transform:rotate(-24deg)}63%,73%{transform:rotate(19deg)}}
 @media(max-width:680px){.customer-quote-header{grid-template-columns:auto minmax(0,1fr);gap:7px}.customer-quote-brand-scene{min-height:52px}}
 @media(prefers-reduced-motion:reduce){.qdl-truck-motion{display:none!important}.qdl-loader-arm,.qdl-greeting-arm,.qdl-load-sapling,.qdl-loaded-trees,.qdl-handoff-sapling{animation:none!important}.qdl-loaded-trees,.qdl-load-sapling{opacity:0}.qdl-handoff-sapling-one{opacity:1!important;transform:translate(calc(var(--qdl-handoff-end,362px) - 8px),34px)!important}.qdl-handoff-sapling-two{opacity:1!important;transform:translate(var(--qdl-handoff-end,362px),37px)!important}.qdl-handoff-sapling-three{opacity:1!important;transform:translate(calc(var(--qdl-handoff-end,362px) + 8px),40px)!important}}
+
+/* Public quote page: full-width navy navigation with an integrated delivery scene. */
+.plant-quote-page .plant-quote-header{position:sticky;top:0;z-index:80;width:auto;max-width:none;height:78px;margin:0 -24px;padding:0 max(24px,calc((100vw - 1400px)/2));display:grid;grid-template-columns:minmax(140px,auto) minmax(0,1fr) minmax(145px,auto);align-items:center;gap:16px;border:0;border-bottom:1px solid #ffffff20;border-radius:0;background:#020618;color:#fff;box-shadow:0 8px 24px #02061824}
+.plant-quote-page .plant-quote-back-link{color:#ffffffd9;font-size:12px;white-space:nowrap}
+.plant-quote-page .plant-quote-back-link:hover{color:#fff}
+.plant-quote-page .plant-quote-brand{position:relative;width:100%;max-width:none;height:100%;min-height:0;justify-self:stretch;overflow:hidden}
+.plant-quote-page .plant-quote-brand-scene{display:block;direction:ltr}
+.plant-quote-page .quote-delivery-logo{position:relative;inset:auto;width:100%;height:100%;min-height:0;z-index:1;display:flex;align-items:center;pointer-events:none}
+.plant-quote-page .quote-delivery-logo svg{display:block;width:100%;height:100%;overflow:hidden}
+.plant-quote-page .plant-quote-step-label{color:#ffffffb8;font-size:11px;text-align:end;white-space:nowrap}
+.plant-quote-page .plant-quote-hero h1{margin-top:0}
+@media(max-width:600px){.plant-quote-page .plant-quote-header{height:66px;margin:0 -13px;padding:0 13px;grid-template-columns:minmax(102px,auto) minmax(0,1fr) minmax(92px,auto);gap:6px}.plant-quote-page .plant-quote-back-link{gap:5px;font-size:10px}.plant-quote-page .plant-quote-step-label{font-size:9px}.plant-quote-page .plant-quote-brand{min-width:0}}
+
+@media(max-width:600px){.plant-quote-page .plant-quote-header{grid-template-columns:minmax(102px,auto) minmax(0,1fr)}.plant-quote-page .plant-quote-step-label{display:none}}
