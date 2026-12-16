@@ -7,3 +7,20 @@
 .plant-quote-page .plant-quote-step-label{color:#ffffffb8;font-size:11px;text-align:end;white-space:nowrap}
 .plant-quote-page .plant-quote-hero h1{margin-top:0}
 @media(max-width:600px){.plant-quote-page .plant-quote-header{height:64px;margin:0 -13px;padding:0 13px;grid-template-columns:1fr auto;gap:12px}.plant-quote-page .plant-quote-back-link{gap:5px;font-size:11px}.plant-quote-page .plant-quote-step-label{font-size:10px}}
+
+
+/* Tie quote actions and checkout accents to the dark navy navigation. */
+.plant-quote-page .plant-quote-primary-button{border-color:#020618;background:#020618}
+.plant-quote-page .plant-quote-primary-button:hover{background:#151d33}
+.plant-quote-page .plant-quote-steps span.active{color:#020618}
+.plant-quote-page .plant-quote-cart-bar strong{color:#020618}
+.plant-quote-page .plant-quote-checkout .plant-quote-secondary-button{border-color:#020618;color:#020618}
+.plant-quote-page .plant-quote-checkout .plant-quote-panel{border-color:#d8deea;box-shadow:0 10px 28px #0206180d}
+.plant-quote-page .plant-quote-checkout .plant-quote-panel-heading h2{color:#020618}
+.plant-quote-page .plant-quote-checkout .plant-quote-count{background:#020618;color:#fff}
+.plant-quote-page .plant-quote-checkout .plant-quote-field input,.plant-quote-page .plant-quote-checkout .plant-quote-field select{outline-color:#020618}
+.plant-quote-page .plant-quote-checkout .plant-quote-fulfillment label.active{border-color:#020618;background:#f0f2f8}
+.plant-quote-page .plant-quote-checkout .plant-quote-fulfillment input{accent-color:#020618}
+.plant-quote-page input:focus-visible,.plant-quote-page select:focus-visible,.plant-quote-page button:focus-visible,.plant-quote-page a:focus-visible{outline-color:#26324a}
+
+.plant-quote-page .plant-quote-submit:disabled{opacity:.82}
