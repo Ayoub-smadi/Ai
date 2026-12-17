@@ -12,7 +12,16 @@ if (!databaseUrl) {
   );
 }
 
-export const pool = new Pool({ connectionString: databaseUrl });
+export const pool = new Pool({
+  connectionString: databaseUrl,
+  max: 5,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
+  query_timeout: 20_000,
+});
+pool.on("error", (error) => {
+  console.error("Database pool connection error", error.message);
+});
 export const db = drizzle(pool, { schema });
 
 export * from "./schema";
