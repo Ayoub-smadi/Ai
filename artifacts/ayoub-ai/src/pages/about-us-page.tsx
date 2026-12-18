@@ -66,7 +66,7 @@ export default function AboutUsPage({ primaryColor = '#020618' }: { primaryColor
           <p>موقع يجمع أدوات تساعدك على العناية بالنباتات، وتخطيط الري، واستكشاف دليل النباتات، وتصميم المساحات الخضراء—بتجربة واضحة وسهلة الاستخدام.</p>
           <div className="about-site-hero-actions">
             <Link href="/irrigation-plan" className="about-site-primary-action">اكتشف خدمات الموقع <ArrowLeft size={17} /></Link>
-            <Link href="/projects" className="about-site-secondary-action">الجدوى الاقتصادية</Link>
+            <Link href="/economic-feasibility" className="about-site-secondary-action">الجدوى الاقتصادية</Link>
           </div>
           <div className="about-site-trust-note"><ShieldCheck size={17} /><span>معلومات وأدوات عملية لمساعدتك على اتخاذ قرارات زراعية أوضح.</span></div>
         </div>

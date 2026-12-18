@@ -21,7 +21,7 @@
       "title": "/about"
     },
     {
-      "path": "/projects",
+      "path": "/economic-feasibility",
       "title": "الجدوى الاقتصادية"
     },
     {
@@ -77,8 +77,8 @@
       "title": "/admin/store-orders"
     },
     {
-      "path": "/admin/projects",
-      "title": "/admin/projects"
+      "path": "/admin/economic-feasibility",
+      "title": "/admin/economic-feasibility"
     },
     {
       "path": "/admin/store",
