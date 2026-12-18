@@ -1675,3 +1675,12 @@ html[dir="rtl"] .public-home .public-topline>.weather-above-logo{grid-column:1;j
   [dir="ltr"] .ai-chat-sidebar{left:-100%;right:auto;inset-inline-start:auto;transform:none;}
   [dir="ltr"] .ai-chat-sidebar.is-open{left:0;transform:none;}
 }
+
+/* Keep the attachment picker visible and touch-friendly on small screens. */
+@media(max-width:760px){
+  .ai-composer{position:relative;z-index:10;}
+  .ai-attachment-wrap{z-index:30;}
+  .ai-attachment-menu{left:0;right:auto;bottom:calc(100% + 8px);width:min(170px,calc(100vw - 24px));max-height:min(230px,calc(100dvh - 110px));overflow-y:auto;z-index:3000;padding:8px;}
+  [dir="rtl"] .ai-attachment-menu{left:0;right:auto;}
+  .ai-attachment-option{min-height:36px;padding:8px 9px;font-size:11px;}
+}
