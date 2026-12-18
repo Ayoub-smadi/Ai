@@ -8,6 +8,7 @@ export type IrrigationCitation = { title: string; url: string };
 export type IrrigationActivePlant = {
   id: string;
   plantName: string;
+  country?: string;
   region: string;
   stage: string;
   litersPerPlant: number;
@@ -23,6 +24,7 @@ export type IrrigationActivePlan = {
   id: string;
   summaryAr: string;
   activatedAt: string;
+  firstWaterAt?: string;
   reminderTime: string;
   notificationsEnabled: boolean;
   plants: IrrigationActivePlant[];
@@ -36,6 +38,24 @@ export function scheduleNextWaterAt(base: Date, intervalDays: number, reminderTi
   const due = new Date(base);
   due.setDate(due.getDate() + Math.max(0, Math.floor(Number.isFinite(intervalDays) ? intervalDays : 0)));
   due.setHours(hours, minutes, 0, 0);
+  return due.toISOString();
+}
+
+/** Resolve the user's selected first watering date/time as local time. */
+export function scheduleFirstWaterAt(startDate: string, reminderTime: string): string | null {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
+  const timeMatch = /^(\d{2}):(\d{2})$/.exec(reminderTime);
+  if (!dateMatch || !timeMatch) return null;
+  const [, yearText, monthText, dayText] = dateMatch;
+  const [, hourText, minuteText] = timeMatch;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const due = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (due.getFullYear() !== year || due.getMonth() !== month - 1 || due.getDate() !== day
+    || hour > 23 || minute > 59) return null;
   return due.toISOString();
 }
 

@@ -222,3 +222,44 @@
 
 /* Refined border for the growth logo */
 .plant-guide-hero-logo{box-sizing:border-box;padding:10px;border:1px solid #e6e1c355;border-radius:24px;background:#ffffff08}
+
+/* Service actions on plant records. */
+.plant-detail-actions-section{padding-top:34px;padding-bottom:34px}
+.plant-detail-action-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.plant-detail-action-cards article{display:grid;grid-template-columns:42px 1fr;gap:13px;padding:18px;border:1px solid #1d26351c;border-radius:13px;background:#fff;box-shadow:0 8px 25px #15203408}
+.plant-detail-action-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#e8ebf0;color:#303e54}
+.plant-detail-action-cards h3{margin:0;color:#202b3c;font-size:13px}
+.plant-detail-action-cards p{margin:7px 0 11px;color:#596373;font-size:10px;line-height:1.8}
+.plant-detail-action-cards a{display:inline-flex;align-items:center;gap:5px;color:#293850;font-size:10px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.plant-detail-action-cards a:focus-visible{outline:2px solid #52647d;outline-offset:3px;border-radius:3px}
+@media(max-width:760px){.plant-detail-action-cards{grid-template-columns:1fr}.plant-detail-action-cards article{padding:15px}}
+
+
+/* Evidence-backed disease cards for Passiflora edulis. */
+.plant-diseases-section{padding-top:35px}
+.plant-disease-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;align-items:stretch}
+.plant-disease-card{min-width:0;overflow:hidden;border:1px solid #1d26351c;border-radius:13px;background:#fff;box-shadow:0 8px 25px #15203408}
+.plant-disease-card figure{margin:0;background:#e8ebf0}
+.plant-disease-card figure img{display:block;width:100%;height:190px;object-fit:cover}
+.plant-disease-card figcaption{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:9px 11px;color:#667080;font-size:8px;line-height:1.55}
+.plant-disease-card figcaption a{flex:0 0 auto;color:#354258;text-decoration:underline;text-underline-offset:2px}
+.plant-disease-copy{padding:15px}
+.plant-disease-copy h3{margin:0;color:#202b3c;font-size:14px;line-height:1.5}
+.plant-disease-pathogen{margin:5px 0 10px;color:#667080;font:italic 9px/1.55 var(--app-font-sans);text-align:start;overflow-wrap:anywhere}
+.plant-disease-copy>p:not(.plant-disease-pathogen){margin:8px 0;color:#505967;font-size:10px;line-height:1.85}
+.plant-disease-copy strong{color:#29374c}
+.plant-disease-other{margin-top:25px}
+.plant-disease-other>h3{margin:0 0 11px;color:#26354a;font-size:14px}
+.plant-disease-other-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plant-disease-other-grid article{min-width:0;padding:15px;border:1px solid #1d263518;border-radius:11px;background:#fff}
+.plant-disease-other-grid h4{margin:0;color:#29374c;font-size:12px;line-height:1.6}
+.plant-disease-other-grid .plant-disease-pathogen{margin-bottom:5px}
+.plant-disease-other-grid p:not(.plant-disease-pathogen){margin:6px 0 0;color:#596373;font-size:9px;line-height:1.8}
+.plant-disease-caution{display:grid;grid-template-columns:21px 1fr;align-items:start;gap:10px;margin-top:17px;padding:14px 16px;border:1px solid #b88d3e55;border-radius:10px;background:#faf2df;color:#66552f}
+.plant-disease-caution svg{margin-top:2px}
+.plant-disease-caution p{margin:0;font-size:10px;line-height:1.8}
+.plant-disease-sources{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.plant-disease-sources a{display:inline-flex;align-items:center;padding:8px 10px;border:1px solid #1d26351c;border-radius:7px;background:#fff;color:#39475d;font-size:9px;line-height:1.5;text-decoration:underline;text-underline-offset:2px}
+.plant-disease-sources a:focus-visible,.plant-disease-card figcaption a:focus-visible{outline:2px solid #52647d;outline-offset:3px}
+@media(max-width:1000px){.plant-disease-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.plant-disease-other-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.plant-disease-grid,.plant-disease-other-grid{grid-template-columns:1fr}.plant-disease-card figure img{height:auto;max-height:280px;aspect-ratio:1.55;object-fit:cover}.plant-disease-copy{padding:14px}.plant-disease-caution{padding:12px}.plant-disease-sources{flex-direction:column}.plant-disease-sources a{width:100%;box-sizing:border-box}}

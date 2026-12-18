@@ -21,6 +21,7 @@ const requestSchema = z.object({
   irrigationPlants: z.array(z.object({
     id: z.string().trim().min(1).max(128),
     plantName: z.string().trim().min(1).max(160),
+    country: z.string().trim().min(1).max(100),
     region: z.string().trim().max(160),
     stage: z.string().trim().min(1).max(160),
     soilImageDataUrl: z.string().min(100).max(5_000_000)
@@ -139,7 +140,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     const systemPrompt = [
       "أنت مساعد زراعي متخصص في الري. أجب بالعربية فقط وباختصار حذر.",
       "ستتلقى قائمة نباتات مرقمة بالمعرّفات. أعد بنداً واحداً فقط لكل معرّف وبالمعرّف نفسه تماماً، ولكل نبات توصية مستقلة بماء اللترات لكل نبات وفاصل الأيام. لا تدمج النباتات ولا تحذف أو تضف معرّفات.",
-      "أنشئ نتيجة ري فقط إن كانت معلومات كل نبات ومنطقته ومرحلة نموه وصورة تربته كافية؛ استخدم صورة النبات الاختيارية لملاحظة العلامات الظاهرة فقط. لا تخترع معدلات أو مواعيد أو كميات. إن لم تكفِ الأدلة لأي نبات، لا تنتج خطة تخمينية.",
+      "أنشئ نتيجة ري فقط إن كانت معلومات كل نبات ودولته ومنطقته ومرحلة نموه وصورة تربته كافية؛ استخدم صورة النبات الاختيارية لملاحظة العلامات الظاهرة فقط. لا تخترع معدلات أو مواعيد أو كميات ولا تفترض طقسًا أو نظام ري غير مذكور. إن لم تكفِ الأدلة لأي نبات، لا تنتج خطة تخمينية.",
       "الصورة لا تثبت حموضة التربة أو ملوحتها أو خصوبتها. USDA texture-by-feel يتطلب عينة ملموسة واختبارًا يدويًا، ولا يمكن حسمه من صورة.",
       "لكل نبات أرفق 1 إلى 4 استشهادات من قائمة المصادر فقط، ولا تخترع أسماء أو روابط. أعد JSON فقط بالشكل {summaryAr, plants:[{id, litersPerPlant, intervalDays, recommendationAr, citations:[{title,url}]}]}.",
       `المصادر المسموح بها حصريًا: ${JSON.stringify(irrigationSources)}`,
@@ -152,7 +153,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: [
-            { type: "text", text: `${message}\nبيانات النباتات المطلوب تحليلها (احتفظ بالمعرّفات كما هي): ${JSON.stringify(irrigationPlants!.map(({ id, plantName, region, stage }) => ({ id, plantName, region, stage })))}` },
+            { type: "text", text: `${message}\nبيانات النباتات المطلوب تحليلها (احتفظ بالمعرّفات كما هي): ${JSON.stringify(irrigationPlants!.map(({ id, plantName, country, region, stage }) => ({ id, plantName, country, region, stage })))}` },
             ...irrigationPlants!.flatMap((plant) => [
               { type: "text" as const, text: `معرّف ${plant.id}: الصورة التالية لعينة التربة الخاصة بـ${plant.plantName}؛ صف الظاهر فقط ولا تستنتج خواصًا كيميائية.` },
               { type: "image_url" as const, image_url: { url: plant.soilImageDataUrl, detail: "auto" as const } },

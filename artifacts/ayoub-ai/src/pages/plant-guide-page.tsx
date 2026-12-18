@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, Download, Leaf, QrCode, Search, Sprout, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, Download, Droplets, Leaf, QrCode, Search, ShieldAlert, ShoppingBag, Sprout, X } from 'lucide-react';
 import { Link, useRoute } from 'wouter';
 import { QRCodeSVG } from 'qrcode.react';
 import { getUserAddedManagedPlants, MANAGED_PLANTS_STORAGE_KEY, type ManagedPlant } from '@/data/managed-plants';
@@ -151,6 +151,87 @@ const careFieldsFor = (plant: GuidePlant, lang: GuideLanguage) => {
   ].filter((field) => field.value.trim());
 };
 
+const PASSION_FRUIT_DISEASES = [
+  {
+    key: 'woodiness-virus',
+    title: { ar: 'فيروس تخشّب فاكهة العاطفة (PWV)', en: 'Passion fruit woodiness virus (PWV)' },
+    pathogen: 'Passion fruit woodiness virus',
+    symptoms: {
+      ar: 'تجعّد أو التفاف وتشوه الأوراق، تبرقش وبقع صفراء حلقية؛ وقد تتشوه الثمار ويصبح اللب قاسيًا أو خشبيًا.',
+      en: 'Crinkled, rolled, or distorted leaves with mottling or yellow rings; fruit may become misshapen with a hard, woody pulp.',
+    },
+    management: {
+      ar: 'لا يوجد علاج يعكس الإصابة الفيروسية. استخدم شتلات موثوقة خالية من الفيروس، عقّم أدوات التقليم بين النباتات، راقب المنّ، وأزل النبات المصاب وأتلفه وفق الإرشاد المحلي. مكافحة المنّ لا تشفي النبات المصاب.',
+      en: 'There is no cure that reverses viral infection. Use certified virus-free plants, sanitize pruning tools between plants, monitor aphids, and remove/destroy infected plants according to local guidance. Aphid control does not cure an infected plant.',
+    },
+    image: '/plant-diseases/woodiness-virus-ufifas.jpg',
+    alt: { ar: 'أوراق مس فلورا متجعّدة ومشوّهة في صورة أعراض فيروس التخَشُّب من UF/IFAS', en: 'Distorted passion-fruit leaves shown as woodiness-virus symptoms by UF/IFAS' },
+    caption: { ar: 'أعراض فيروس التخَشُّب؛ الشكل 4، تصوير Jeff Wasielewski، UF/IFAS.', en: 'Woodiness-virus symptoms; Figure 4, photo by Jeff Wasielewski, UF/IFAS.' },
+    source: 'https://ask.ifas.ufl.edu/publication/HS1397',
+  },
+  {
+    key: 'brown-spot',
+    title: { ar: 'البقعة البنية (Alternaria spp.)', en: 'Brown spot (Alternaria spp.)' },
+    pathogen: 'Alternaria passiflora / A. alternata',
+    symptoms: {
+      ar: 'بقع بنية محمرة على الأوراق، وقد تظهر بقع رمادية ثم بنية على الثمار وآفات ممدودة على السوق؛ الرطوبة العالية تساعد على انتشارها.',
+      en: 'Reddish-brown leaf spots, gray-to-brown fruit spots, and elongated stem lesions; high humidity can favor spread.',
+    },
+    management: {
+      ar: 'خفّف تزاحم الأفرع بقصّ مدروس لزيادة الضوء وحركة الهواء، وأزل الأوراق الميتة والأجزاء المصابة والأعشاب، ونظّف أدوات التقليم. لا تستخدم مبيدًا إلا إذا كان مسجّلًا لهذا المحصول والمرض في بلدك وبحسب الملصق وإرشاد مختص.',
+      en: 'Prune selectively to improve light and airflow; remove dead leaves, infected parts, and weeds; clean pruning tools. Use a pesticide only if it is registered for this crop and disease in your country, following its label and local expert advice.',
+    },
+    image: '/plant-diseases/brown-spot-airflow-ufifas.jpg',
+    alt: { ar: 'أوراق ميتة متراكمة تحت المجموع الخضري تعيق التهوية؛ صورة مرتبطة بإدارة البقعة البنية', en: 'Dead leaves trapped beneath the canopy and restricting airflow; an image related to brown-spot management' },
+    caption: { ar: 'تراكم الأوراق الميتة يعيق التهوية؛ إزالتها وتحسين تدفق الهواء من ممارسات الإدارة. الشكل 5، تصوير Mark Bailey، UF/IFAS.', en: 'Dead leaves restricting airflow; removing them and improving ventilation are management practices. Figure 5, photo by Mark Bailey, UF/IFAS.' },
+    source: 'https://ask.ifas.ufl.edu/publication/HS1397',
+  },
+  {
+    key: 'fusarium-wilt',
+    title: { ar: 'ذبول الفيوزاريوم', en: 'Fusarium wilt' },
+    pathogen: 'Fusarium oxysporum',
+    symptoms: {
+      ar: 'شحوب واصفرار الأوراق، ذبول وتساقطها وموت تدريجي للأفرع؛ قد يُلاحظ اسمرار الأنسجة الوعائية عند الساق أو التاج أو الجذر.',
+      en: 'Pale or yellow leaves, wilting, leaf drop, and progressive dieback; vascular browning may be visible in stems, collar, or roots.',
+    },
+    management: {
+      ar: 'اشترِ شتلات سليمة، لا تنقل تربة أو مياه جريان من موضع مصاب، وتجنّب جرح الساق والجذور. لا تعِد الزراعة في تربة موبوءة قبل تقييمها؛ اسأل مختصًا عن أصل مقاوم مناسب للصنف والمنطقة. أكّد التشخيص قبل إزالة النبات أو أي معالجة.',
+      en: 'Use healthy planting material, avoid moving soil or runoff from affected sites, and prevent stem/root injuries. Do not replant in infested soil without assessment; ask a local specialist about a resistant rootstock suitable for the cultivar and region. Confirm the diagnosis before removal or treatment.',
+    },
+    image: '/plant-diseases/fusarium-fruit-ufifas.jpg',
+    alt: { ar: 'ثمار فاكهة العاطفة المتأثرة بالفيوزاريوم وفق وصف UF/IFAS للشكل 6', en: 'Passion-fruit fruit affected by Fusarium, as described in UF/IFAS Figure 6' },
+    caption: { ar: 'ثمار متأثرة بالفيوزاريوم؛ الشكل 6، تصوير Mark Bailey، UF/IFAS.', en: 'Fruit affected by Fusarium; Figure 6, photo by Mark Bailey, UF/IFAS.' },
+    source: 'https://ask.ifas.ufl.edu/publication/HS1397',
+  },
+];
+
+const OTHER_PASSION_FRUIT_DISEASES = [
+  {
+    title: { ar: 'التبقّع البكتيري', en: 'Bacterial spot' },
+    pathogen: 'Xanthomonas axonopodis',
+    note: {
+      ar: 'بقع داكنة بهالة صفراء قد تتسع وتسبب تساقط الأوراق وآفات على الثمار. استخدم شتلات سليمة، أزل الأجزاء المصابة، عقّم الأدوات، وتجنب الإفراط بالري؛ يذكر UF/IFAS أن المكافحة الكيميائية غير فعّالة.',
+      en: 'Dark spots with yellow halos may enlarge, causing leaf drop and fruit lesions. Use clean stock, remove infected parts, sanitize tools, and avoid over-irrigation; UF/IFAS reports chemical control is ineffective.',
+    },
+  },
+  {
+    title: { ar: 'عفن الجذور/التاج أو عفن الرقبة', en: 'Root/crown rot or collar rot' },
+    pathogen: 'Phytophthora spp. / Fusarium solani',
+    note: {
+      ar: 'قد يظهر اصفرار وذبول وتساقط أوراق مع تدهور عند قاعدة الساق. حسّن الصرف وتجنب بقاء التربة مشبعة بالماء والجروح، واستخدم شتلات سليمة؛ لا تستخدم مبيدًا إلا بعد تشخيص وتحقق من تسجيله محليًا.',
+      en: 'Yellowing, wilting, leaf drop, or collar decline may occur. Improve drainage, avoid waterlogged soil and injuries, and use clean planting material; use no pesticide without diagnosis and local registration.',
+    },
+  },
+  {
+    title: { ar: 'الأنثراكنوز والجرب', en: 'Anthracnose and scab' },
+    pathogen: 'Colletotrichum spp. / Cladosporium oxysporum',
+    note: {
+      ar: 'قد تُشاهد بقع أو آفات داكنة على الأوراق والسوق والثمار. تساعد النظافة الزراعية والتقليم لتحسين التهوية واستخدام شتلات سليمة؛ تجنب كثافة الزراعة والري الزائد، واطلب تشخيصًا قبل اختيار أي علاج.',
+      en: 'Dark spots or lesions may occur on leaves, stems, and fruit. Sanitation, pruning for airflow, and healthy planting material help; avoid dense planting and excess irrigation, and seek diagnosis before treatment.',
+    },
+  },
+];
+
 export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
   const isArabic = lang === 'ar';
   const [, params] = useRoute('/plants/:plantId');
@@ -165,6 +246,7 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
   const qrUrl = plantUrl(plant.id);
   const description = isArabic ? plant.descriptionAr : plant.descriptionEn;
   const careFields = careFieldsFor(plant, lang);
+  const isPassionFruit = plant.id === 'd28d99c6-3f76-4cb2-91e5-913b555ec5f7' || normalize(plant.scientificName || '').includes('passiflora edulis');
   const downloadCard = async () => {
     if (!cardRef.current || downloading) return;
     setDownloading(true);
@@ -230,6 +312,25 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
     {description && <section className="plant-detail-section plant-entered-descriptions"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><BookOpen size={14} /> {isArabic ? 'وصف النبتة' : 'Plant description'}</span><h2>{isArabic ? 'الوصف' : 'Description'}</h2></div><div className="plant-evidence-language-grid is-single"><article dir={lang}><p>{description}</p></article></div></section>}
 
     {careFields.length > 0 && <section className="plant-detail-section plant-entered-care"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'معلومات العناية' : 'Plant care'}</span><h2>{isArabic ? 'معلومات الزراعة' : 'Growing information'}</h2></div><div className="plant-care-field-grid">{careFields.map((field) => <article key={field.key}><h3>{field.label}</h3><p dir={lang}>{field.value}</p></article>)}</div></section>}
+
+    {isPassionFruit && <section className="plant-detail-section plant-diseases-section">
+      <div className="plant-detail-section-heading"><span className="plant-guide-kicker"><ShieldAlert size={14} /> {isArabic ? 'الوقاية وإدارة الأمراض' : 'Disease prevention and management'}</span><h2>{isArabic ? 'أمراض محتملة في مس فلورا' : 'Possible diseases of passion fruit'}</h2><p>{isArabic ? 'ملخص إرشادي عام مستند إلى UF/IFAS؛ وجود الأعراض لا يؤكد المرض.' : 'General guidance based on UF/IFAS; symptoms alone do not confirm a disease.'}</p></div>
+      <div className="plant-disease-grid">{PASSION_FRUIT_DISEASES.map((disease) => <article className="plant-disease-card" key={disease.key}>
+        <figure><img src={disease.image} alt={disease.alt[lang]} loading="lazy" /><figcaption><span>{disease.caption[lang]}</span><a href={disease.source} target="_blank" rel="noreferrer">{isArabic ? 'مرجع الصورة' : 'Image source'}</a></figcaption></figure>
+        <div className="plant-disease-copy"><h3>{disease.title[lang]}</h3><p className="plant-disease-pathogen" dir="ltr">{disease.pathogen}</p><p><strong>{isArabic ? 'علامات محتملة: ' : 'Possible signs: '}</strong>{disease.symptoms[lang]}</p><p><strong>{isArabic ? 'الإدارة: ' : 'Management: '}</strong>{disease.management[lang]}</p></div>
+      </article>)}</div>
+      <div className="plant-disease-other"><h3>{isArabic ? 'أمراض أخرى مذكورة في المراجع' : 'Other diseases reported in references'}</h3><div className="plant-disease-other-grid">{OTHER_PASSION_FRUIT_DISEASES.map((disease) => <article key={disease.title.en}><h4>{disease.title[lang]}</h4><p className="plant-disease-pathogen" dir="ltr">{disease.pathogen}</p><p>{disease.note[lang]}</p></article>)}</div></div>
+      <aside className="plant-disease-caution" role="note"><ShieldAlert size={18} /><p>{isArabic ? 'صور الأعراض ليست تشخيصًا لنبتتك؛ أمراض النبات ونقص العناصر والإجهاد المائي قد تتشابه. اعزل العينة أو صوّرها بوضوح واطلب فحص مختص/مختبر عند الاشتباه. لا تخلط مبيدات ولا تعتمد جرعة قبل تشخيص وتحقق من التسجيل والملصق المحلي.' : 'These reference photos do not diagnose your plant; disease, nutrient disorders, and water stress can look alike. Seek expert or laboratory assessment when concerned. Do not mix pesticides or use a dose without diagnosis and checking local registration and label directions.'}</p></aside>
+      <div className="plant-disease-sources"><a href="https://ask.ifas.ufl.edu/publication/HS1397" target="_blank" rel="noreferrer">{isArabic ? 'مرجع UF/IFAS: مشكلات فاكهة العاطفة وأمراضها' : 'UF/IFAS: Passion Fruit Problems in the Home Landscape'}</a><a href="https://blogs.ifas.ufl.edu/stlucieco/2021/07/19/passion-fruit-woodiness-virus/" target="_blank" rel="noreferrer">{isArabic ? 'UF/IFAS: فيروس تخشّب فاكهة العاطفة' : 'UF/IFAS: Passion fruit woodiness virus'}</a></div>
+    </section>}
+
+    <section className="plant-detail-section plant-detail-actions-section">
+      <div className="plant-detail-section-heading"><span className="plant-guide-kicker"><Leaf size={14} /> {isArabic ? 'خدمات لهذه النبتة' : 'Services for this plant'}</span><h2>{isArabic ? 'شو الخطوة التالية؟' : 'What would you like to do next?'}</h2><p>{isArabic ? 'اطلب تسعير النبتة من الكتالوج، أو ابدأ إعداد خطة ري مخصصة بعد إدخال الموقع وصورة التربة.' : 'Request a quote from the catalog or start a tailored irrigation plan with your location and soil photo.'}</p></div>
+      <div className="plant-detail-action-cards">
+        <article><span className="plant-detail-action-icon"><ShoppingBag size={20} /></span><div><h3>{isArabic ? 'طلب عرض سعر لهذه النبتة' : 'Request a quote for this plant'}</h3><p>{isArabic ? 'حدد الحجم والكمية وأرسل معلومات الطلب.' : 'Choose size and quantity, then submit your request.'}</p><Link href={`/quotes?plantId=${encodeURIComponent(plant.id)}`}>{isArabic ? 'اطلب عرض سعر' : 'Request a quote'} {isArabic ? <ChevronLeft size={15} /> : <ArrowRight size={15} />}</Link></div></article>
+        <article><span className="plant-detail-action-icon"><Droplets size={20} /></span><div><h3>{isArabic ? 'أضفها إلى جدول الري' : 'Add it to your irrigation schedule'}</h3><p>{isArabic ? 'أكمل الدولة والمنطقة ومرحلة النمو، ثم أرفق صورة التربة لتحليل مواعيد الري.' : 'Add location, growth stage, and a soil photo to create a supported schedule.'}</p><Link href={`/irrigation-plan?plantName=${encodeURIComponent(plant.nameAr)}`}>{isArabic ? 'أضف إلى خطة الري' : 'Add to irrigation plan'} {isArabic ? <ChevronLeft size={15} /> : <ArrowRight size={15} />}</Link></div></article>
+      </div>
+    </section>
 
     <section className="plant-card-download-section"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><QrCode size={14} /> {isArabic ? 'بطاقة قابلة للتنزيل' : 'Downloadable card'}</span><h2>{isArabic ? 'بطاقة تعريف النبات' : 'Plant identification card'}</h2></div>
       <article ref={cardRef} className={`plant-passport-card${plant.imageUrl ? ' has-plant-photo' : ''}`} dir="ltr" style={{ '--plant-accent': accent } as CSSProperties}>

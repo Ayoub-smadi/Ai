@@ -1,18 +1,18 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { ArrowLeft, Check, Droplets, Leaf, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { getCurrentAccount } from '@/lib/user-account';
-import { getActiveIrrigationPlan, scheduleNextWaterAt, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
+import { getActiveIrrigationPlan, scheduleFirstWaterAt, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
 import { useLocation } from 'wouter';
 import './irrigation-plan-page.css';
 
 const MAX_IMAGE_RAW_BYTES = 15 * 1024 * 1024;
 const MAX_IMAGE_ENCODED_BYTES = 1_350_000;
 const MAX_PLANTS_PER_PLAN = 6;
-const growthStages = ['شتلة جديدة', 'نمو صغير', 'شجرة ناضجة'];
 type ImageKind = 'soil' | 'plant';
 type DraftPlant = {
   id: string;
   plantName: string;
+  country: string;
   region: string;
   stage: string;
   soilImageDataUrl: string;
@@ -91,6 +91,17 @@ function validBatchResult(value: unknown, expectedIds: string[]): value is Irrig
 function makeId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `plant-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
+function localDateString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+function defaultStartDate(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return localDateString(date);
+}
 function imageLabel(kind: ImageKind, fileName: string) {
   return kind === 'soil' ? (fileName || 'مطلوبة للتحليل · JPG أو PNG أو WebP') : (fileName || 'اختيارية · ملاحظة حالة النبات');
 }
@@ -103,9 +114,10 @@ function errorText(code: string) {
 export default function IrrigationPlanPage() {
   const account = getCurrentAccount();
   const [, setLocation] = useLocation();
-  const [plantName, setPlantName] = useState('');
+  const [plantName, setPlantName] = useState(() => new URLSearchParams(window.location.search).get('plantName') || '');
+  const [country, setCountry] = useState('');
   const [region, setRegion] = useState('');
-  const [stage, setStage] = useState(growthStages[1]);
+  const [stage, setStage] = useState('');
   const [soilImage, setSoilImage] = useState('');
   const [soilFileName, setSoilFileName] = useState('');
   const [plantImage, setPlantImage] = useState('');
@@ -117,6 +129,7 @@ export default function IrrigationPlanPage() {
   const [activating, setActivating] = useState(false);
   const [result, setResult] = useState<IrrigationResult | null>(null);
   const [reminderTime, setReminderTime] = useState('08:00');
+  const [startDate, setStartDate] = useState(defaultStartDate);
   const [activationMessage, setActivationMessage] = useState('');
   const [activePlan, setActivePlan] = useState<IrrigationActivePlan | null>(() => getActiveIrrigationPlan());
 
@@ -137,11 +150,13 @@ export default function IrrigationPlanPage() {
     setError('');
     setActivationMessage('');
     if (!plantName.trim()) { setError('اكتب نوع النبات قبل إضافته.'); return; }
+    if (!country.trim()) { setError('اكتب الدولة حتى يكون التحليل مرتبطًا بالموقع.'); return; }
+    if (!stage.trim()) { setError('اكتب مرحلة نمو النبات قبل إضافته.'); return; }
     if (!soilImage) { setError('ارفع صورة التربة لهذا النبات أولًا.'); return; }
     if (drafts.length >= MAX_PLANTS_PER_PLAN) { setError(`الحد الأقصى ${MAX_PLANTS_PER_PLAN} نباتات في الخطة الواحدة.`); return; }
     if (!account) { setLocation('/sign-in?next=/irrigation-plan'); return; }
     const item: DraftPlant = {
-      id: makeId(), plantName: plantName.trim(), region: region.trim(), stage,
+      id: makeId(), plantName: plantName.trim(), country: country.trim(), region: region.trim(), stage: stage.trim(),
       soilImageDataUrl: soilImage, ...(plantImage ? { plantImageDataUrl: plantImage } : {}),
       soilFileName, plantFileName,
     };
@@ -166,9 +181,9 @@ export default function IrrigationPlanPage() {
         body: JSON.stringify({
           accountId: account.id,
           context: 'irrigation-plan',
-          message: `حلل خطة الري الموثقة لعدد ${drafts.length} نباتات في الأردن. أعد نتيجة مستقلة لكل معرّف مرفق.`,
-          irrigationPlants: drafts.map(({ id, plantName: name, region: area, stage: growthStage, soilImageDataUrl, plantImageDataUrl }) => ({
-            id, plantName: name, region: area, stage: growthStage, soilImageDataUrl,
+          message: `حلل خطة الري الموثقة لعدد ${drafts.length} نباتات حسب الدولة والمنطقة ومرحلة النمو المدخلة. أعد نتيجة مستقلة لكل معرّف مرفق.`,
+          irrigationPlants: drafts.map(({ id, plantName: name, country: countryName, region: area, stage: growthStage, soilImageDataUrl, plantImageDataUrl }) => ({
+            id, plantName: name, country: countryName, region: area, stage: growthStage, soilImageDataUrl,
             ...(plantImageDataUrl ? { plantImageDataUrl } : {}),
           })),
         }),
@@ -184,6 +199,11 @@ export default function IrrigationPlanPage() {
   };
   const activatePlan = async () => {
     if (!account || !result || drafts.length !== result.plants.length) return;
+    const firstWaterAt = scheduleFirstWaterAt(startDate, reminderTime);
+    if (!firstWaterAt || new Date(firstWaterAt).getTime() <= Date.now()) {
+      setError('اختار تاريخ ووقت أول سقاية بالمستقبل، وتأكد أن الوقت لم يمر اليوم.');
+      return;
+    }
     setActivating(true); setError(''); setActivationMessage('');
     let notificationPermission: NotificationPermission | 'unsupported' = 'unsupported';
     try {
@@ -194,15 +214,15 @@ export default function IrrigationPlanPage() {
     } catch { notificationPermission = 'denied'; }
     const now = new Date();
     const plan: IrrigationActivePlan = {
-      id: makeId(), summaryAr: result.summaryAr, activatedAt: now.toISOString(), reminderTime,
+      id: makeId(), summaryAr: result.summaryAr, activatedAt: now.toISOString(), firstWaterAt, reminderTime,
       notificationsEnabled: notificationPermission === 'granted',
       plants: drafts.map((draft) => {
         const analysis = result.plants.find((item) => item.id === draft.id)!;
         return {
-          id: draft.id, plantName: draft.plantName, region: draft.region, stage: draft.stage,
+          id: draft.id, plantName: draft.plantName, country: draft.country, region: draft.region, stage: draft.stage,
           litersPerPlant: analysis.litersPerPlant, intervalDays: analysis.intervalDays,
           recommendationAr: analysis.recommendationAr, citations: analysis.citations,
-          nextWaterAt: scheduleNextWaterAt(now, analysis.intervalDays, reminderTime),
+          nextWaterAt: firstWaterAt,
           lastNotifiedFor: null, lastWateredAt: null,
         };
       }),
@@ -233,8 +253,9 @@ export default function IrrigationPlanPage() {
         <div className="irrigation-section-title"><span>01</span><div><h2>أضف نبتة إلى الخطة</h2><p>إضافة النبتة لا تستدعي AI؛ حلّل المجموعة بعد تجهيزها.</p></div></div>
         <div className="irrigation-form-grid">
           <label>نوع النبات<input disabled={busy} value={plantName} onChange={(event) => setPlantName(event.target.value)} placeholder="اكتب نوع النبات أو الصنف" required /></label>
+          <label>الدولة<input disabled={busy} value={country} onChange={(event) => setCountry(event.target.value)} placeholder="اكتب الدولة" required /></label>
           <label>المنطقة<input disabled={busy} value={region} onChange={(event) => setRegion(event.target.value)} placeholder="اختياري" /></label>
-          <label>مرحلة النمو<select disabled={busy} value={stage} onChange={(event) => setStage(event.target.value)}>{growthStages.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label>مرحلة النمو<input disabled={busy} value={stage} onChange={(event) => setStage(event.target.value)} placeholder="مثال: شجرة مثمرة بعمر ٣ سنوات" required /></label>
         </div>
         <div className="irrigation-uploads">
           <label className="irrigation-upload">
@@ -258,14 +279,13 @@ export default function IrrigationPlanPage() {
         <div className="irrigation-side-icon"><img src="/drop.png" alt="قطرة ماء"/></div>
         <h3>كيف نحسب الكمية؟</h3>
         <p>يعتمد تحديد الري على بيانات النبات والطقس والماء والتربة؛ لا تُعرض كمية أو مواعيد إلا إذا دعمها تحليل AI بمصدر موثوق.</p>
-        <div className="irrigation-caveat">الصورة وحدها لا تحدد حموضة التربة أو ملوحتها أو خصوبتها. وتقييم القوام بطريقة USDA يتطلب التعامل باللمس مع عينة التربة.</div>
       </aside>
     </div>
 
     <section className="irrigation-results">
       <header><div><span className="irrigation-kicker">الخطوة 02</span><h2>النباتات المضافة <b>{drafts.length}/{MAX_PLANTS_PER_PLAN}</b></h2></div></header>
       {!drafts.length ? <div className="irrigation-empty"><Leaf size={26}/><strong>لم تضف نباتات بعد</strong><span>أضف كل نبات وصورة تربته قبل بدء التحليل.</span></div> : <>
-        <div className="irrigation-table-wrap"><table className="irrigation-queue-table"><thead><tr><th>النبات / الصنف</th><th>مرحلة النمو</th><th>صور التحليل</th><th>إجراء</th></tr></thead><tbody>{drafts.map((item) => <tr key={item.id}><td><strong>{item.plantName}</strong><small>{item.region || 'المنطقة غير محددة'}</small></td><td>{item.stage}</td><td><div className="irrigation-queue-photos"><span><img src={item.soilImageDataUrl} alt="التربة"/> تربة</span>{item.plantImageDataUrl && <span><img src={item.plantImageDataUrl} alt="النبتة"/> نبتة</span>}</div></td><td><button className="irrigation-remove" type="button" disabled={busy} onClick={() => removePlant(item.id)} aria-label={`حذف ${item.plantName}`}><Trash2 size={15}/> حذف</button></td></tr>)}</tbody></table></div>
+          <div className="irrigation-table-wrap"><table className="irrigation-queue-table"><thead><tr><th>النبات / الصنف</th><th>مرحلة النمو</th><th>صور التحليل</th><th>إجراء</th></tr></thead><tbody>{drafts.map((item) => <tr key={item.id}><td><strong>{item.plantName}</strong><small>{item.country}{item.region ? ` · ${item.region}` : ''}</small></td><td>{item.stage}</td><td><div className="irrigation-queue-photos"><span><img src={item.soilImageDataUrl} alt="التربة"/> تربة</span>{item.plantImageDataUrl && <span><img src={item.plantImageDataUrl} alt="النبتة"/> نبتة</span>}</div></td><td><button className="irrigation-remove" type="button" disabled={busy} onClick={() => removePlant(item.id)} aria-label={`حذف ${item.plantName}`}><Trash2 size={15}/> حذف</button></td></tr>)}</tbody></table></div>
         <div className="irrigation-ai">
           <div><strong>الخطوة 03 · تحليل جميع النباتات</strong><p>يُعرض التحليل فقط إذا أعاد AI نتيجة صالحة موثقة لكل عنصر في الدفعة.</p></div>
           <button type="button" onClick={() => void analyze()} disabled={busy || !drafts.length}>{busy ? 'جارٍ تحليل الدفعة عبر AI…' : 'تحليل عبر AI'} <Sparkles size={15}/></button>
@@ -288,6 +308,7 @@ export default function IrrigationPlanPage() {
         </article>;
       })}</div>
       <div className="irrigation-activate">
+        <label>تاريخ أول سقاية<input type="date" min={localDateString(new Date())} value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></label>
         <label>وقت التنبيه اليومي<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
         <button className="irrigation-activate-button" type="button" disabled={activating} onClick={() => void activatePlan()}>{activating ? 'جارٍ تفعيل الخطة…' : 'تفعيل خطة الري'} <Check size={16}/></button>
       </div>
