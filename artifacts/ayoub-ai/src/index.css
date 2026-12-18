@@ -1684,3 +1684,25 @@ html[dir="rtl"] .public-home .public-topline>.weather-above-logo{grid-column:1;j
   [dir="rtl"] .ai-attachment-menu{left:0;right:auto;}
   .ai-attachment-option{min-height:36px;padding:8px 9px;font-size:11px;}
 }
+
+/* Mobile attachment menu: render it as a visible bottom panel, independent of composer clipping. */
+@media(max-width:760px){
+  .ai-attachment-menu,
+  [dir="rtl"] .ai-attachment-menu,
+  [dir="ltr"] .ai-attachment-menu{
+    position:fixed;
+    left:12px;
+    right:12px;
+    bottom:82px;
+    width:auto;
+    max-width:none;
+    max-height:calc(100dvh - 120px);
+    overflow-y:auto;
+    z-index:10000;
+    padding:10px;
+    border:1px solid #02061825;
+    border-radius:14px;
+    box-shadow:0 18px 45px #02061835;
+  }
+  .ai-attachment-option{min-height:42px;padding:10px 12px;font-size:12px;}
+}
