@@ -69,7 +69,7 @@ export default function EconomicFeasibilityPage({ primaryColor = "#020618" }: { 
       const response = await fetch("/api/economic-feasibility", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(payload.error === "AI_NOT_CONFIGURED" ? "خدمة الذكاء الاصطناعي غير مفعّلة حاليًا." : payload.error === "RATE_LIMITED" ? "تم الوصول للحد المؤقت للطلبات. حاول بعد دقيقة." : "تعذر إكمال دراسة الجدوى. حاول مرة أخرى بعد التحقق من البيانات.");
+        throw new Error(payload.error === "AI_NOT_CONFIGURED" ? "خدمة الذكاء الاصطناعي غير مفعّلة حاليًا." : payload.error === "MARKET_ANALYSIS_UNAVAILABLE" ? "تعذّر إعداد تحليل سوق موثوق الآن؛ لم نعرض أرقامًا عامة أو نتيجة بديلة. حاول المحاولة لاحقًا." : payload.error === "RATE_LIMITED" ? "تم الوصول للحد المؤقت للطلبات. حاول بعد دقيقة." : "تعذر إكمال دراسة الجدوى. حاول مرة أخرى.");
       }
       setResult(payload.result as FeasibilityResult);
       setStep(3);
