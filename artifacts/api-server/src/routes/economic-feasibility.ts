@@ -16,7 +16,7 @@ const requestSchema = z.object({
 }).strict();
 const resultSchema = z.object({
   executiveSummary: z.string().trim().min(20).max(1600),
-  verdict: z.enum(["مناسب", "مناسب بشروط", "يحتاج دراسة ميدانية"]),
+  verdict: z.string().trim().min(2).max(240),
   score: z.number().int().min(0).max(100),
   successProbability: z.number().int().min(0).max(100),
   market: z.object({
@@ -54,19 +54,26 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
     "احسب successProbability كنسبة نجاح تقديرية من 0 إلى 100 بناءً على ملاءمة الموقع والماء والمساحة والسوق والمال، وليست ضمانًا. اجعل score مساويًا تقريبًا لمستوى الجدوى العام.",
     "لا تعتمد على حقل كمية محصول؛ قدّر الإنتاج على أساس نوع المشروع والمساحة والممارسات الزراعية، وصرّح بافتراضاتك.",
     "أعد JSON فقط دون Markdown وبالمفاتيح التالية حرفيًا: executiveSummary, verdict, score, successProbability, market{country,asOf,demand,priceRange,channels,timing,competition,trend,strategy}, agronomy{suitability,productionEstimate,waterAdvice}, finance{estimatedCosts,estimatedRevenue,breakEven,assumptions}, risks, actions, disclaimer.",
-    "اكتب جميع القيم بالعربية. اجعل actions عملية ومرتبة، وdisclaimer مختصرًا يوضح أن النتيجة تقديرية ويجب التحقق من الأسعار والتراخيص محليًا، دون إظهار رسالة تخويف للمستخدم.",
+    "اكتب جميع القيم بالعربية وباختصار مفيد: جملة أو جملتان لكل قيمة، و3 إلى 5 عناصر فقط في القوائم. اجعل actions عملية ومرتبة، وdisclaimer مختصرًا يوضح أن النتيجة تقديرية ويجب التحقق من الأسعار والتراخيص محليًا، دون إظهار رسالة تخويف للمستخدم.",
     `بيانات صاحب المشروع: ${JSON.stringify(parsed.data)}`,
   ].join("\n");
   try {
-    const client = new OpenAI({ apiKey, timeout: 60_000, maxRetries: 1 });
-    const completion = await client.chat.completions.create({ model: process.env.OPENAI_MODEL || "gpt-6-luna", max_completion_tokens: 4200, messages: [{ role: "system", content: prompt }, { role: "user", content: "حلّل مشروعي الآن وأعد الدراسة الشاملة." }] });
-    const content = completion.choices[0]?.message.content?.trim();
-    if (!content) { res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return; }
+    const directBaseUrl = process.env.OPENAI_DIRECT_BASE_URL || (apiKey.startsWith("sk-") ? "https://api.openai.com/v1" : undefined);
+    const client = new OpenAI({ apiKey, timeout: 90_000, maxRetries: 1, ...(directBaseUrl ? { baseURL: directBaseUrl } : {}) });
+    const completion = await client.chat.completions.create({ model: process.env.OPENAI_MODEL || "gpt-6-luna", max_completion_tokens: 3000, messages: [{ role: "system", content: prompt }, { role: "user", content: "حلّل مشروعي الآن وأعد الدراسة الشاملة." }] });
+    const content = completion.choices?.[0]?.message?.content?.trim();
+    if (!content) {
+      const providerError = "error" in completion ? String((completion as { error?: unknown }).error).slice(0, 240) : "empty response";
+      req.log.error({ providerError }, "Economic feasibility AI returned no content");
+      res.status(502).json({ error: "AI_REQUEST_FAILED" });
+      return;
+    }
     const cleaned = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
     let decoded: unknown; try { decoded = JSON.parse(cleaned); } catch { res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return; }
     const result = resultSchema.safeParse(decoded);
     if (!result.success) { req.log.warn({ issues: result.error.issues.slice(0, 4) }, "Economic feasibility AI response failed schema validation"); res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return; }
-    res.json({ result: result.data });
+    const verdict = result.data.successProbability >= 70 ? "مناسب" : result.data.successProbability >= 45 ? "مناسب بشروط" : "يحتاج دراسة ميدانية";
+    res.json({ result: { ...result.data, verdict } });
   } catch (error) {
     req.log.error({ requestId: req.id, errorName: error instanceof Error ? error.name : "unknown" }, "Economic feasibility AI request failed");
     res.status(502).json({ error: "AI_REQUEST_FAILED" });
