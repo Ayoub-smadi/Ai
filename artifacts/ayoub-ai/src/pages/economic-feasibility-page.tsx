@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type CSSProperties, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDollarSign, Droplets, Leaf, LoaderCircle, MapPinned, Sparkles, Target, TrendingUp } from "lucide-react";
 import "./economic-feasibility-page.css";
 
@@ -48,6 +48,7 @@ const initialForm: FeasibilityInput = {
 };
 
 export default function EconomicFeasibilityPage({ primaryColor = "#020618" }: { primaryColor?: string }) {
+  useEffect(() => { document.body.classList.add("economic-feasibility-view"); return () => document.body.classList.remove("economic-feasibility-view"); }, []);
   const [form, setForm] = useState<FeasibilityInput>(initialForm);
   const [result, setResult] = useState<FeasibilityResult | null>(null);
   const [loading, setLoading] = useState(false);
