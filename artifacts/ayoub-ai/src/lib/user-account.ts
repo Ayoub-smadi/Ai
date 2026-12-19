@@ -122,7 +122,8 @@ export function logoutAccount() {
 }
 
 export function userStorageKey(key: string, account = getCurrentAccount()) {
-  const identity = account?.id || 'guest';
+  const clerkIdentity = typeof localStorage !== 'undefined' ? localStorage.getItem('ayoubai-clerk-user-id-v1') : null;
+  const identity = clerkIdentity ? `clerk-${clerkIdentity}` : account?.id || 'guest';
   return `${key}:${identity}`;
 }
 

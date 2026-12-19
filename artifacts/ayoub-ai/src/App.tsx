@@ -142,12 +142,49 @@ function ClerkAuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     ? <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} forceRedirectUrl={next} />
     : <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} forceRedirectUrl={next} />}</main>;
 }
+type ProfileActivity = { path: string; label: string; visitedAt: string };
+const activityLabel = (path: string) => path.startsWith('/chat') ? 'محادثة AI' : path.startsWith('/landscape-editor') || path.startsWith('/landscape-3d') ? 'اللاندسكيب' : path.startsWith('/irrigation-plan') ? 'خطة الري' : path.startsWith('/economic-feasibility') ? 'الجدوى الاقتصادية' : path.startsWith('/plant-treatment') ? 'معالجة النباتات' : path.startsWith('/plants/') ? 'تفاصيل نبتة' : path.startsWith('/plants') ? 'دليل النباتات' : path;
+function ClerkActivityTracker() {
+  const [path] = useLocation(); const { user } = useUser();
+  useEffect(() => {
+    if (!user || path === '/' || path.startsWith('/sign-in') || path.startsWith('/sign-up') || path.startsWith('/account') || path.startsWith('/admin')) return;
+    const key = `ayoubai-activity-v1:${user.id}`;
+    try {
+      const old = JSON.parse(localStorage.getItem(key) || '[]') as ProfileActivity[];
+      if (old[0]?.path === path && Date.now() - new Date(old[0].visitedAt).getTime() < 60_000) return;
+      localStorage.setItem(key, JSON.stringify([{ path, label: activityLabel(path), visitedAt: new Date().toISOString() }, ...old].slice(0, 100)));
+      window.dispatchEvent(new CustomEvent('ayoubai-activity-updated', { detail: user.id }));
+    } catch { /* History is best-effort if browser storage is unavailable. */ }
+  }, [path, user?.id]);
+  return null;
+}
+function ClerkIdentitySync() {
+  const { user, isLoaded } = useUser();
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (user) localStorage.setItem('ayoubai-clerk-user-id-v1', user.id);
+    else localStorage.removeItem('ayoubai-clerk-user-id-v1');
+    window.dispatchEvent(new Event('ayoubai-clerk-identity-updated'));
+  }, [isLoaded, user?.id]);
+  return null;
+}
 function ClerkAccountProfilePage() {
   const { user, isLoaded } = useUser(); const { signOut } = useAuth(); const [, setLocation] = useLocation();
+  const [activity, setActivity] = useState<ProfileActivity[]>([]);
+  useEffect(() => {
+    if (!user) return;
+    const read = () => { try { setActivity(JSON.parse(localStorage.getItem(`ayoubai-activity-v1:${user.id}`) || '[]')); } catch { setActivity([]); } };
+    read(); window.addEventListener('ayoubai-activity-updated', read); return () => window.removeEventListener('ayoubai-activity-updated', read);
+  }, [user?.id]);
   if (!isLoaded) return <main className="auth-loading" aria-busy="true">Loading…</main>;
   if (!user) return <Redirect to="/sign-in?next=%2Faccount" />;
   const phone = user.primaryPhoneNumber?.phoneNumber || '—';
-  return <><ClerkPublicPageNav /><main className="public-section account-profile" dir="rtl"><div className="account-profile-head"><div><div className="eyebrow">AYOUB AI / PROFILE</div><h1>{user.fullName || phone}</h1><p dir="ltr">{phone}</p><p className="page-desc">حسابك محمي عبر Clerk. إدارة رقم الهاتف ووسائل التحقق تتم من إعدادات الحساب.</p></div><UserButton /><button className="btn secondary small" onClick={async () => { await signOut(); setLocation('/'); }}><LogOut size={14} /> تسجيل الخروج</button></div><div className="account-service-grid"><Link href="/irrigation-plan" className="panel account-service-card"><Droplets size={20}/><strong>خطة الري</strong><span>إنشاء وإدارة خطط الري</span></Link><Link href="/chat" className="panel account-service-card"><MessageSquareText size={20}/><strong>محادثات AI</strong><span>افتح المساعد الزراعي</span></Link><Link href="/landscape-editor" className="panel account-service-card"><MapPinned size={20}/><strong>مخطط Landscape</strong><span>تابع مخططاتك</span></Link></div></main></>;
+  const clerkAccount = { id: user.id } as UserAccount;
+  const chat = readUserData<unknown[]>('qadri-chat-history-v1', [], clerkAccount);
+  const landscape = readUserData<unknown>('qadri-site-plan-v1', null, clerkAccount);
+  const irrigation = readUserData<IrrigationActivePlan | null>('qadri-irrigation-plan-v1', null, clerkAccount);
+  const email = user.primaryEmailAddress?.emailAddress || '';
+  return <><ClerkPublicPageNav /><main className="public-section account-profile" dir="rtl"><div className="account-profile-head"><div><div className="eyebrow">AYOUB AI / PROFILE</div><h1>{user.fullName || email || phone}</h1><p dir="ltr">{email || phone}</p><p className="page-desc">حسابك محمي عبر Clerk. بيانات سجل الاستخدام محفوظة لهذا الحساب على هذا الجهاز.</p></div><UserButton /><button className="btn secondary small" onClick={async () => { await signOut(); setLocation('/'); }}><LogOut size={14} /> تسجيل الخروج</button></div><div className="account-service-grid"><Link href="/chat" className="panel account-service-card"><MessageSquareText size={20}/><strong>محادثات AI</strong><span>{chat.length ? `${chat.length} رسالة محفوظة` : 'ابدأ أول محادثة'}</span></Link><Link href="/landscape-editor" className="panel account-service-card"><MapPinned size={20}/><strong>اللاندسكيب</strong><span>{landscape ? 'يوجد مخطط محفوظ' : 'لا يوجد مخطط محفوظ بعد'}</span></Link><Link href="/irrigation-plan" className="panel account-service-card"><Droplets size={20}/><strong>خطة الري</strong><span>{irrigation?.plants?.length ? `${irrigation.plants.length} نوع نبات في الخطة` : 'أنشئ خطة ري واحفظها'}</span></Link><Link href="/economic-feasibility" className="panel account-service-card"><Activity size={20}/><strong>الجدوى الاقتصادية</strong><span>افتح تحليل مشروع زراعي</span></Link></div><section className="panel account-irrigation-plan"><div className="eyebrow">AYOUB AI / HISTORY</div><h2>سجل استخدامك</h2>{activity.length ? <div className="account-irrigation-list">{activity.map((item, index) => <article className="account-irrigation-plant" key={`${item.path}-${item.visitedAt}-${index}`}><div className="account-irrigation-plant-head"><div><h3>{item.label}</h3><span dir="ltr">{item.path}</span></div><strong>{new Intl.DateTimeFormat('ar', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.visitedAt))}</strong></div></article>)}</div> : <p>سيظهر هنا سجل الصفحات والخدمات التي تستخدمها.</p>}</section></main></>;
 }
 function AccountProfilePage() {
   const { account, updateProfile, signOut } = useAccount(); const [, setLocation] = useLocation();
@@ -455,7 +492,7 @@ function HomePage() {
   const oldTitle = lang === 'ar' ? 'خدمة عملاء\nتعرف عملك.' : 'Customer care\nthat knows\nyour business.';
   const heroTitle = (lang === 'ar' ? settings.heroTitleAr : settings.heroTitleEn) === oldTitle ? (lang === 'ar' ? defaultAdminSettings.heroTitleAr : defaultAdminSettings.heroTitleEn) : (lang === 'ar' ? settings.heroTitleAr : settings.heroTitleEn);
     return <main className="public-home">
-    <header className="public-header"><div className="public-topline"><a className="nav-phone" href={`tel:${settings.phone}`} aria-label={tr(lang, `Call ${settings.phone}`, `اتصل على ${settings.phone}`)}><span className="nav-phone-label">{tr(lang, 'Call us', 'اتصل بنا')}</span><span dir="ltr">{settings.phone}</span></a><PublicNewsTicker /><div className="weather-above-logo"><WeatherBar /><WorkdayTimer /></div></div><nav className="public-nav" style={{ background: settings.primaryColor }} aria-label={tr(lang, 'Main navigation', 'التنقل الرئيسي')}><SiteBrand inverse /><div className="public-nav-links"><a className="public-nav-link" href="#about-us">{tr(lang, 'Home', 'الصفحة الرئيسية')}</a>{(settings.sitePages?.projects ?? true) && <Link className="public-nav-link" href="/economic-feasibility">{tr(lang, 'Economic feasibility', 'الجدوى الاقتصادية')}</Link>}<Link className="public-nav-link" href="/about">{tr(lang, 'About us', 'من نحن')}</Link>{(settings.sitePages?.quoteRequest ?? true) && <Link className="public-nav-link public-nav-quote-link" href="/plants">{tr(lang, 'Plant guide', 'دليل النباتات')}</Link>}{lang === 'ar' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link" href="/landscape-editor">{tr(lang, 'Landscape', 'لاندسكيب')}</Link>{lang === 'en' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link plant-treatment-nav-link" href="/plant-treatment"><Camera size={14} />{tr(lang, 'Plant treatment', 'معالجة النباتات')}</Link></div><div className="public-nav-actions"><LanguageButton /><Link href="/sign-in" className="btn secondary small">{tr(lang, 'Sign in', 'تسجيل الدخول')}</Link></div></nav></header>
+    <header className="public-header"><div className="public-topline"><a className="nav-phone" href={`tel:${settings.phone}`} aria-label={tr(lang, `Call ${settings.phone}`, `اتصل على ${settings.phone}`)}><span className="nav-phone-label">{tr(lang, 'Call us', 'اتصل بنا')}</span><span dir="ltr">{settings.phone}</span></a><PublicNewsTicker /><div className="weather-above-logo"><WeatherBar /><WorkdayTimer /></div></div><nav className="public-nav" style={{ background: settings.primaryColor }} aria-label={tr(lang, 'Main navigation', 'التنقل الرئيسي')}><SiteBrand inverse /><div className="public-nav-links"><a className="public-nav-link" href="#about-us">{tr(lang, 'Home', 'الصفحة الرئيسية')}</a>{(settings.sitePages?.projects ?? true) && <Link className="public-nav-link" href="/economic-feasibility">{tr(lang, 'Economic feasibility', 'الجدوى الاقتصادية')}</Link>}<Link className="public-nav-link" href="/about">{tr(lang, 'About us', 'من نحن')}</Link>{(settings.sitePages?.quoteRequest ?? true) && <Link className="public-nav-link public-nav-quote-link" href="/plants">{tr(lang, 'Plant guide', 'دليل النباتات')}</Link>}{lang === 'ar' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link" href="/landscape-editor">{tr(lang, 'Landscape', 'لاندسكيب')}</Link>{lang === 'en' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link plant-treatment-nav-link" href="/plant-treatment"><Camera size={14} />{tr(lang, 'Plant treatment', 'معالجة النباتات')}</Link></div><div className="public-nav-actions"><LanguageButton />{clerkPubKey ? <ClerkHomeProfileButton /> : <Link href="/sign-in" className="btn secondary small">{tr(lang, 'Sign in', 'تسجيل الدخول')}</Link>}</div></nav></header>
     <section className="public-hero">
       <div className="hero-copy reveal"><div className="eyebrow">{tr(lang, 'SMART AGRONOMY, GROUNDED IN YOUR PLANTS', 'مساعدة زراعية ذكية تبدأ من نبتتك')}</div>
         <h1>{heroTitle.split('\n').map((line, index) => <span key={`${line}-${index}`}>{line}</span>)}</h1>
@@ -478,7 +515,9 @@ function HomePage() {
     <footer className="public-footer" style={{ background: settings.primaryColor }}><div className="footer-brand"><SiteBrand inverse /><p>© {new Date().getFullYear()} {tr(lang, settings.brandNameEn, settings.brandNameAr)}. {tr(lang, 'Smart support for plant care.', 'مساندة ذكية لرعاية النباتات.')}</p></div><div className="footer-links"><Link href="/plant-treatment">{tr(lang, 'Plant treatment', 'معالجة النباتات')}</Link>{(settings.sitePages?.projects ?? true) && <Link href="/economic-feasibility">{tr(lang, 'Economic feasibility', 'الجدوى الاقتصادية')}</Link>}{(settings.sitePages?.quoteRequest ?? true) && <Link href="/plants">{tr(lang, 'Plant guide', 'دليل النباتات')}</Link>}<Link href="/sign-in">{tr(lang, 'Sign in', 'تسجيل الدخول')}</Link>{(settings.socialLinks ?? []).map((social) => <a key={social.id} className="footer-social-link" href={social.url} target="_blank" rel="noreferrer" aria-label={social.label} title={social.label}><SocialIconMark icon={social.icon} /></a>)}</div></footer>
   </main>;
 }
-function PublicPageNav() {
+function ClerkHomeProfileButton() { const { lang } = useLang(); const { isSignedIn, isLoaded } = useAuth(); return !isLoaded ? null : isSignedIn ? <><Link href="/account" className="btn secondary small">{tr(lang, 'My profile', 'ملفي')}</Link><UserButton /></> : <Link href="/sign-in" className="btn secondary small">{tr(lang, 'Sign in', 'تسجيل الدخول')}</Link>; }
+function PublicPageNav() { return clerkPubKey ? <ClerkPublicPageNav /> : <LegacyPublicPageNav />; }
+function LegacyPublicPageNav() {
   const { lang } = useLang(); const { settings } = useAdminSettings(); const { account } = useAccount();
   return <header className="public-header"><nav className="public-nav" style={{ background: settings.primaryColor }} aria-label={tr(lang, 'Main navigation', 'التنقل الرئيسي')}><SiteBrand inverse /><div className="public-nav-links"><Link className="public-nav-link" href="/">{tr(lang, 'Home', 'الرئيسية')}</Link>{(settings.sitePages?.projects ?? true) && <Link className="public-nav-link" href="/economic-feasibility">{tr(lang, 'Economic feasibility', 'الجدوى الاقتصادية')}</Link>}{(settings.sitePages?.quoteRequest ?? true) && <Link className="public-nav-link public-nav-quote-link" href="/plants">{tr(lang, 'Plant guide', 'دليل النباتات')}</Link>}{lang === 'ar' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link" href="/landscape-editor">{tr(lang, 'Landscape', 'لاندسكيب')}</Link>{lang === 'en' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link plant-treatment-nav-link" href="/plant-treatment"><Camera size={14} />{tr(lang, 'Plant treatment', 'معالجة النباتات')}</Link></div><div className="public-nav-actions"><LanguageButton /><Link href={account ? '/account' : '/sign-in'} className="btn secondary small">{account ? tr(lang, 'Profile', 'ملفي') : tr(lang, 'Sign in', 'تسجيل الدخول')}</Link></div></nav></header>;
 }
@@ -1913,7 +1952,7 @@ function App() {
     return <AccountProvider><AdminSettingsProvider><QueryClientProvider client={queryClient}><TooltipProvider><LanguageProvider><WouterRouter base={basePath}><PublicPreviewRouter /></WouterRouter><IrrigationReminderMonitor /><Toaster /></LanguageProvider></TooltipProvider></QueryClientProvider></AdminSettingsProvider></AccountProvider>;
   }
   return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} routerPush={(to) => { window.history.pushState(null, '', stripBase(to)); window.dispatchEvent(new PopStateEvent('popstate')); }} routerReplace={(to) => { window.history.replaceState(null, '', stripBase(to)); window.dispatchEvent(new PopStateEvent('popstate')); }}>
-    <AccountProvider><AdminSettingsProvider><QueryClientProvider client={queryClient}><TooltipProvider><LanguageProvider><WouterRouter base={basePath}><Router /></WouterRouter><IrrigationReminderMonitor /><Toaster /></LanguageProvider></TooltipProvider></QueryClientProvider></AdminSettingsProvider></AccountProvider>
+    <AccountProvider><AdminSettingsProvider><QueryClientProvider client={queryClient}><TooltipProvider><LanguageProvider><WouterRouter base={basePath}><ClerkIdentitySync /><ClerkActivityTracker /><Router /></WouterRouter><IrrigationReminderMonitor /><Toaster /></LanguageProvider></TooltipProvider></QueryClientProvider></AdminSettingsProvider></AccountProvider>
   </ClerkProvider>;
 }
 
