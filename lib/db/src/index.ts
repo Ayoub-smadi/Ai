@@ -4,11 +4,11 @@ import * as schema from "./schema";
 
 const { Pool } = pg;
 
-const databaseUrl = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
+const databaseUrl = process.env.SUPABASE_DB_URL || process.env.DATABASE_URL;
 
 if (!databaseUrl) {
   throw new Error(
-    "NEON_DATABASE_URL or DATABASE_URL must be set. Did you forget to configure PostgreSQL?",
+    "SUPABASE_DB_URL or DATABASE_URL must be set. Did you forget to configure PostgreSQL?",
   );
 }
 

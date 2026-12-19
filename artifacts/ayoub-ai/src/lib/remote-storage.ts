@@ -2,12 +2,12 @@ const ENDPOINT = "/api/client-storage";
 const SCOPE = "shared";
 const MAX_VALUE_BYTES = 12 * 1024 * 1024;
 const excludedKeyPatterns = [
-  /^__clerk/i,
-  /clerk/i,
+  /^__supabase/i,
+  /supabase/i,
   /token/i,
   /password/i,
   /secret/i,
-  /^__neon_migration_backup_/i,
+  /^__supabase_migration_backup_/i,
   /^qadri-admin-session$/i,
   /^sidebar-state$/i,
   /^debug/i,
@@ -79,7 +79,7 @@ function legacyEntries(storage: Storage | null): Array<{ key: string; value: str
       const value = storage.getItem(key);
       if (value !== null) {
         if (new TextEncoder().encode(value).byteLength > MAX_VALUE_BYTES) {
-          throw new Error(`القيمة القديمة للمفتاح ${key} أكبر من حد النقل الآمن إلى Neon.`);
+          throw new Error(`القيمة القديمة للمفتاح ${key} أكبر من حد النقل الآمن إلى Supabase.`);
         }
         entries.push({ key, value });
       }
@@ -102,7 +102,7 @@ async function fetchRemoteEntries(): Promise<Array<{ key: string; value: string 
         headers: { Accept: "application/json" },
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error(`تعذر تحميل البيانات المحفوظة من Neon (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(`تعذر تحميل البيانات المحفوظة من Supabase (HTTP ${response.status}).`);
       const body = (await response.json()) as { entries?: Array<{ key?: unknown; value?: unknown }> };
       return (body.entries ?? []).flatMap((entry) =>
         typeof entry.key === "string" && typeof entry.value === "string" && shouldPersist(entry.key)
@@ -144,7 +144,7 @@ async function uploadEntries(entries: Array<{ key: string; value: string }>, kee
       body: JSON.stringify({ scope: SCOPE, entries: entriesBatch }),
       keepalive,
     });
-    if (!response.ok) throw new Error(`تعذر حفظ البيانات في Neon (HTTP ${response.status}).`);
+    if (!response.ok) throw new Error(`تعذر حفظ البيانات في Supabase (HTTP ${response.status}).`);
   }
 }
 
@@ -171,7 +171,7 @@ async function recoverRemoteStorage(): Promise<void> {
     const entries = await fetchRemoteEntries();
     memoryStorage.seed(entries);
     retryDelay = 500;
-    window.dispatchEvent(new Event("neon-storage-recovered"));
+    window.dispatchEvent(new Event("supabase-storage-recovered"));
   } catch {
     retryDelay = Math.min(retryDelay * 2, 30_000);
     scheduleRemoteRecovery(retryDelay);
@@ -190,20 +190,20 @@ async function flushPendingWrites(keepalive = false): Promise<void> {
       const response = await fetch(`${ENDPOINT}?scope=${encodeURIComponent(SCOPE)}&key=${encodeURIComponent(key)}`, {
         method: "DELETE", credentials: "same-origin", keepalive,
       });
-      if (!response.ok) throw new Error(`تعذر حذف البيانات من Neon (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(`تعذر حذف البيانات من Supabase (HTTP ${response.status}).`);
     }));
     retryDelay = 500;
-    window.dispatchEvent(new Event("neon-storage-recovered"));
+    window.dispatchEvent(new Event("supabase-storage-recovered"));
   } catch (error) {
     for (const [key, value] of writes) if (!pendingWrites.has(key)) pendingWrites.set(key, value);
     for (const key of deletes) if (!pendingWrites.has(key)) pendingDeletes.add(key);
-    window.dispatchEvent(new CustomEvent("neon-storage-error", { detail: error }));
+    window.dispatchEvent(new CustomEvent("supabase-storage-error", { detail: error }));
     retryDelay = Math.min(retryDelay * 2, 30_000);
     scheduleFlush(retryDelay);
   }
 }
 
-/** Loads durable values from Neon, then falls back to the browser copy and retries in the background. */
+/** Loads durable values from Supabase, then falls back to the browser copy and retries in the background. */
 export async function bootstrapRemoteStorage(): Promise<void> {
   if (typeof window === "undefined" || bootstrapped) return;
   const oldLocal = legacyEntries(durableLocalStorage);
@@ -219,8 +219,8 @@ export async function bootstrapRemoteStorage(): Promise<void> {
       .flatMap((entry, index) => {
         const archiveId = `${Date.now()}_${index}_${Math.random().toString(36).slice(2, 8)}`;
         return [
-          { key: `__neon_migration_backup_data_${archiveId}`, value: remoteValues.get(entry.key)! },
-          { key: `__neon_migration_backup_meta_${archiveId}`, value: JSON.stringify({ originalKey: entry.key, archivedAt: migrationTime }) },
+          { key: `__supabase_migration_backup_data_${archiveId}`, value: remoteValues.get(entry.key)! },
+          { key: `__supabase_migration_backup_meta_${archiveId}`, value: JSON.stringify({ originalKey: entry.key, archivedAt: migrationTime }) },
         ];
       });
     if (backups.length) await uploadEntries(backups);
@@ -229,9 +229,9 @@ export async function bootstrapRemoteStorage(): Promise<void> {
     try { durableLocalStorage?.clear(); } catch { /* Keep the browser copy if cleanup is temporarily blocked. */ }
     try { durableSessionStorage?.clear(); } catch { /* Keep the browser copy if cleanup is temporarily blocked. */ }
   } catch (error) {
-    // A Neon cold start or short outage must not make the whole site unusable.
+    // A Supabase cold start or short outage must not make the whole site unusable.
     memoryStorage.seed([...remoteEntries, ...oldLocal, ...oldSession]);
-    window.dispatchEvent(new CustomEvent("neon-storage-error", { detail: error }));
+    window.dispatchEvent(new CustomEvent("supabase-storage-error", { detail: error }));
     scheduleRemoteRecovery(1_000);
   }
   bootstrapped = true;

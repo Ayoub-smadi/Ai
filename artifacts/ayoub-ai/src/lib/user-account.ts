@@ -122,8 +122,8 @@ export function logoutAccount() {
 }
 
 export function userStorageKey(key: string, account = getCurrentAccount()) {
-  const clerkIdentity = typeof localStorage !== 'undefined' ? localStorage.getItem('ayoubai-clerk-user-id-v1') : null;
-  const identity = clerkIdentity ? `clerk-${clerkIdentity}` : account?.id || 'guest';
+  const supabaseIdentity = typeof localStorage !== 'undefined' ? localStorage.getItem('ayoubai-supabase-user-id-v1') : null;
+  const identity = supabaseIdentity ? `supabase-${supabaseIdentity}` : account?.id || 'guest';
   return `${key}:${identity}`;
 }
 

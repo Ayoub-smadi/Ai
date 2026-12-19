@@ -73,7 +73,7 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
   try {
     const directBaseUrl = process.env.OPENAI_DIRECT_BASE_URL || (apiKey.startsWith("sk-") ? "https://api.openai.com/v1" : undefined);
     const client = new OpenAI({ apiKey, timeout: 45_000, maxRetries: 1, ...(directBaseUrl ? { baseURL: directBaseUrl } : {}) });
-    const completion = await client.chat.completions.create({ model: process.env.OPENAI_MODEL || "gpt-6-luna", max_completion_tokens: 4096, reasoning: { effort: "low" }, messages: [{ role: "system", content: prompt }, { role: "user", content: "حلّل مشروعي الآن وأعد الدراسة الشاملة." }] });
+    const completion = await client.chat.completions.create({ model: process.env.OPENAI_MODEL || "gpt-6-luna", max_completion_tokens: 4096, messages: [{ role: "system", content: prompt }, { role: "user", content: "حلّل مشروعي الآن وأعد الدراسة الشاملة." }] });
     const content = completion.choices?.[0]?.message?.content?.trim();
     if (!content) {
       const providerError = "error" in completion ? String((completion as { error?: unknown }).error).slice(0, 240) : "empty response";

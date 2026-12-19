@@ -10,14 +10,14 @@ function StorageStatus() {
   useEffect(() => {
     const onError = () => setUnavailable(true);
     const onRecovered = () => setUnavailable(false);
-    window.addEventListener('neon-storage-error', onError);
-    window.addEventListener('neon-storage-recovered', onRecovered);
+    window.addEventListener('supabase-storage-error', onError);
+    window.addEventListener('supabase-storage-recovered', onRecovered);
     return () => {
-      window.removeEventListener('neon-storage-error', onError);
-      window.removeEventListener('neon-storage-recovered', onRecovered);
+      window.removeEventListener('supabase-storage-error', onError);
+      window.removeEventListener('supabase-storage-recovered', onRecovered);
     };
   }, []);
-  return unavailable ? <div role="alert" style={{ position: 'fixed', zIndex: 10000, bottom: 16, left: 16, right: 16, margin: 'auto', maxWidth: 720, padding: '12px 16px', borderRadius: 10, background: '#fff4e5', border: '1px solid #e5b963', color: '#503914', fontSize: 13 }}>تعذر حفظ آخر تعديل في Neon. اترك الصفحة مفتوحة حتى تظهر البيانات مجددًا؛ يجري النظام إعادة المحاولة تلقائيًا.</div> : null;
+  return unavailable ? <div role="alert" style={{ position: 'fixed', zIndex: 10000, bottom: 16, left: 16, right: 16, margin: 'auto', maxWidth: 720, padding: '12px 16px', borderRadius: 10, background: '#fff4e5', border: '1px solid #e5b963', color: '#503914', fontSize: 13 }}>تعذر حفظ آخر تعديل في Supabase. اترك الصفحة مفتوحة حتى تظهر البيانات مجددًا؛ يجري النظام إعادة المحاولة تلقائيًا.</div> : null;
 }
 function renderApp() {
   createRoot(rootElement, {
@@ -31,7 +31,7 @@ void bootstrapRemoteStorage().then(renderApp).catch((error: unknown) => {
   const title = document.createElement('h1');
   title.textContent = 'تعذر الاتصال بقاعدة البيانات';
   const message = document.createElement('p');
-  message.textContent = error instanceof Error ? error.message : 'تعذر تحميل بيانات الموقع من Neon.';
+  message.textContent = error instanceof Error ? error.message : 'تعذر تحميل بيانات الموقع من Supabase.';
   const retry = document.createElement('button');
   retry.textContent = 'إعادة المحاولة';
   retry.style.cssText = 'padding:10px 16px;border:0;border-radius:8px;background:#315c3c;color:#fff;cursor:pointer';

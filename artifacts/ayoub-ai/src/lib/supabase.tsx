@@ -1,0 +1,37 @@
+import { createClient, type Session, type User } from '@supabase/supabase-js';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.SUPABASE_URL;
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.SUPABASE_ANON_KEY;
+
+export const supabase = url && anonKey
+  ? createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+  : null;
+
+export type AppAuthContextValue = {
+  user: User | null;
+  session: Session | null;
+  isLoaded: boolean;
+  isSignedIn: boolean;
+  signOut: (options?: { redirectUrl?: string }) => Promise<void>;
+};
+const AuthContext = createContext<AppAuthContextValue>({ user: null, session: null, isLoaded: false, isSignedIn: false, signOut: async () => undefined });
+
+export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  useEffect(() => {
+    if (!supabase) { setIsLoaded(true); return; }
+    void supabase.auth.getSession().then(({ data }) => { setSession(data.session); setIsLoaded(true); });
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  const value = useMemo(() => ({
+    user: session?.user ?? null, session, isLoaded, isSignedIn: Boolean(session?.user),
+    signOut: async ({ redirectUrl }: { redirectUrl?: string } = {}) => { if (supabase) await supabase.auth.signOut(); if (redirectUrl) window.location.assign(redirectUrl); },
+  }), [session, isLoaded]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+export function useAuth() { return useContext(AuthContext); }
+export function useUser() { const auth = useAuth(); return { user: auth.user, isLoaded: auth.isLoaded }; }
+export function getCurrentAccessToken(): Promise<string | null> { return supabase?.auth.getSession().then(({ data }) => data.session?.access_token ?? null) ?? Promise.resolve(null); }

@@ -3,7 +3,7 @@
 ## البنية
 تستبدل `PublicProjectsRoute` محتوى معرض المشاريع بمكوّن `EconomicFeasibilityPage` مع الاحتفاظ بالمسار `/projects`. المكوّن مستقل في `artifacts/ayoub-ai/src/pages/economic-feasibility-page.tsx` وملف CSS مرافق له. يأخذ لون `settings.primaryColor` من إعدادات الموقع ويطبقه كمتغير CSS على الصفحة والنتائج.
 
-واجهة الخادم تضيف `POST /api/economic-feasibility` في route مستقل. تتحقق Zod من المدخلات والمخرجات، وتستخدم OpenAI-compatible client الموجود في المشروع. لا يعتمد التحليل على Neon ولا يكتب في قاعدة البيانات. يوجد حد طلبات بسيط لكل IP، ورسائل خطأ لا تكشف أسرار الخادم.
+واجهة الخادم تضيف `POST /api/economic-feasibility` في route مستقل. تتحقق Zod من المدخلات والمخرجات، وتستخدم OpenAI-compatible client الموجود في المشروع. لا يعتمد التحليل على Supabase ولا يكتب في قاعدة البيانات. يوجد حد طلبات بسيط لكل IP، ورسائل خطأ لا تكشف أسرار الخادم.
 
 ## الاتجاه التصميمي
 - **الحركة:** Editorial agronomy؛ صفحة تقرير زراعي حديثة تمزج ورق العمل الأبيض مع كتلة قرار خضراء عميقة.
