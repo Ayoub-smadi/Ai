@@ -8,8 +8,6 @@ import './irrigation-plan-page.css';
 const MAX_IMAGE_RAW_BYTES = 15 * 1024 * 1024;
 const MAX_IMAGE_ENCODED_BYTES = 1_350_000;
 const MAX_PLANTS_PER_PLAN = 6;
-// Keep disabled until the linked agriculture model is confirmed to support image input.
-const IRRIGATION_IMAGE_ANALYSIS_AVAILABLE = false;
 type ImageKind = 'soil' | 'plant';
 type DraftPlant = {
   id: string;
@@ -173,7 +171,6 @@ export default function IrrigationPlanPage() {
     setResult(null); setError(''); setActivationMessage('');
   };
   const analyze = async () => {
-    if (!IRRIGATION_IMAGE_ANALYSIS_AVAILABLE) { setError(errorText('AI_VISION_UNAVAILABLE')); return; }
     if (!account) { setLocation('/sign-in?next=/irrigation-plan'); return; }
     if (!drafts.length) { setError('أضف نباتًا واحدًا على الأقل قبل التحليل.'); return; }
     setError(''); setResult(null); setActivationMessage(''); setBusy(true);
@@ -282,7 +279,6 @@ export default function IrrigationPlanPage() {
         <div className="irrigation-side-icon"><img src="/drop.png" alt="قطرة ماء"/></div>
         <h3>كيف نحسب الكمية؟</h3>
         <p>يعتمد تحديد الري على بيانات النبات والطقس والماء والتربة؛ لا تُعرض كمية أو مواعيد إلا إذا دعمها تحليل AI بمصدر موثوق.</p>
-        {!IRRIGATION_IMAGE_ANALYSIS_AVAILABLE && <div className="irrigation-vision-warning" role="status">تحليل الصور غير متاح حاليًا في تكامل AI المرتبط. لن نعرض خطة تخمينية.</div>}
       </aside>
     </div>
 
@@ -292,7 +288,7 @@ export default function IrrigationPlanPage() {
           <div className="irrigation-table-wrap"><table className="irrigation-queue-table"><thead><tr><th>النبات / الصنف</th><th>مرحلة النمو</th><th>صور التحليل</th><th>إجراء</th></tr></thead><tbody>{drafts.map((item) => <tr key={item.id}><td><strong>{item.plantName}</strong><small>{item.country}{item.region ? ` · ${item.region}` : ''}</small></td><td>{item.stage}</td><td><div className="irrigation-queue-photos"><span><img src={item.soilImageDataUrl} alt="التربة"/> تربة</span>{item.plantImageDataUrl && <span><img src={item.plantImageDataUrl} alt="النبتة"/> نبتة</span>}</div></td><td><button className="irrigation-remove" type="button" disabled={busy} onClick={() => removePlant(item.id)} aria-label={`حذف ${item.plantName}`}><Trash2 size={15}/> حذف</button></td></tr>)}</tbody></table></div>
         <div className="irrigation-ai">
           <div><strong>الخطوة 03 · تحليل جميع النباتات</strong><p>يُعرض التحليل فقط إذا أعاد AI نتيجة صالحة موثقة لكل عنصر في الدفعة.</p></div>
-          <button type="button" onClick={() => void analyze()} disabled={busy || !drafts.length || !IRRIGATION_IMAGE_ANALYSIS_AVAILABLE}>{busy ? 'جارٍ تحليل الدفعة عبر AI…' : IRRIGATION_IMAGE_ANALYSIS_AVAILABLE ? 'تحليل عبر AI' : 'تحليل الصور غير متاح حاليًا'} <Sparkles size={15}/></button>
+          <button type="button" onClick={() => void analyze()} disabled={busy || !drafts.length}>{busy ? 'جارٍ تحليل الدفعة عبر AI…' : 'تحليل صور الري عبر AI'} <Sparkles size={15}/></button>
         </div>
       </>}
     </section>

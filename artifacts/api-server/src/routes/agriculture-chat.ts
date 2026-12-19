@@ -131,12 +131,6 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
   }
 
   if (context === "irrigation-plan") {
-    // Catalog verification did not confirm vision support for the configured models.
-    // Keep this route closed until an explicitly supported vision model is configured.
-    if (process.env.IRRIGATION_VISION_ENABLED !== "true") {
-      res.status(503).json({ error: "AI_VISION_UNAVAILABLE" });
-      return;
-    }
     const systemPrompt = [
       "أنت مساعد زراعي متخصص في الري. أجب بالعربية فقط وباختصار حذر.",
       "ستتلقى قائمة نباتات مرقمة بالمعرّفات. أعد بنداً واحداً فقط لكل معرّف وبالمعرّف نفسه تماماً، ولكل نبات توصية مستقلة بماء اللترات لكل نبات وفاصل الأيام. لا تدمج النباتات ولا تحذف أو تضف معرّفات.",
@@ -146,9 +140,15 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
       `المصادر المسموح بها حصريًا: ${JSON.stringify(irrigationSources)}`,
     ].join("\n");
     try {
-      const client = new OpenAI({ apiKey, timeout: 45_000, maxRetries: 1 });
+      const irrigationApiKey = process.env.PLANT_ADVISOR_API_KEY || apiKey;
+      const client = new OpenAI({
+        apiKey: irrigationApiKey,
+        ...(process.env.PLANT_ADVISOR_BASE_URL ? { baseURL: process.env.PLANT_ADVISOR_BASE_URL } : {}),
+        timeout: 45_000,
+        maxRetries: 1,
+      });
       const completion = await client.chat.completions.create({
-        model: process.env.OPENAI_MODEL || "gpt-6-luna",
+        model: process.env.PLANT_ADVISOR_MODEL || process.env.OPENAI_MODEL || "gpt-6-luna",
         max_completion_tokens: 3200,
         messages: [
           { role: "system", content: systemPrompt },
