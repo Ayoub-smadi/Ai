@@ -139,8 +139,8 @@ function ClerkAccountGate({ children }: { children: ReactNode }) { const { isSig
 function ClerkAuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const next = new URLSearchParams(window.location.search).get('next') || `${basePath}/dashboard`;
   return <main className="auth-screen" dir="rtl">{mode === 'sign-in'
-    ? <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} forceRedirectUrl={next} />
-    : <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} forceRedirectUrl={next} />}</main>;
+    ? <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} forceRedirectUrl={next} socialButtonsPlacement="top" socialButtonsVariant="blockButton" />
+    : <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} forceRedirectUrl={next} socialButtonsPlacement="top" socialButtonsVariant="blockButton" />}</main>;
 }
 function ClerkAccountProfilePage() {
   const { user, isLoaded } = useUser(); const { signOut } = useAuth(); const [, setLocation] = useLocation();
