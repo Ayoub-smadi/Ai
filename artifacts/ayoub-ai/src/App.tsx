@@ -137,7 +137,7 @@ function AccountPage() {
 function AccountGate({ children }: { children: ReactNode }) { const { account } = useAccount(); const [location] = useLocation(); return account ? <>{children}</> : <Redirect to={`/sign-in?next=${encodeURIComponent(location)}`} />; }
 function ClerkAccountGate({ children }: { children: ReactNode }) { const { isSignedIn, isLoaded } = useAuth(); const [location] = useLocation(); if (!isLoaded) return <main className="auth-loading" aria-busy="true">Loading…</main>; return isSignedIn ? <>{children}</> : <Redirect to={`/sign-in?next=${encodeURIComponent(location)}`} />; }
 function ClerkAuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
-  const next = new URLSearchParams(window.location.search).get('next') || `${basePath}/dashboard`;
+  const next = new URLSearchParams(window.location.search).get('next') || `${basePath}/`;
   return <main className="auth-screen" dir="rtl">{mode === 'sign-in'
     ? <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} forceRedirectUrl={next} />
     : <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} forceRedirectUrl={next} />}</main>;
@@ -1811,7 +1811,7 @@ function SettingsPage() {
     </section></main>;
 }
 function RootRoute() {
-  return <><Show when="signed-out"><HomePage /></Show><Show when="signed-in"><Redirect to="/dashboard" /></Show></>;
+  return <HomePage />;
 }
 function ProtectedRoute({ children }: { children: ReactNode }) { return <Protected>{children}</Protected>; }
 function AuthSetupPage() {
