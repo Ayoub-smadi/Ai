@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef, createContext, useContext, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { ClerkProvider, SignUp, Show, useAuth, useUser } from '@clerk/react';
+import { ClerkProvider, SignIn, SignUp, Show, UserButton, useAuth, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import {
@@ -135,6 +135,20 @@ function AccountPage() {
   return <main className="public-home account-login-page" dir="rtl"><nav className="public-nav"><SiteBrand /><LanguageButton /></nav><section className="public-section"><div className="panel form-card account-card" style={{ maxWidth: 540, margin: '40px auto' }}><div className="eyebrow">AYOUB AI / ACCOUNT</div><h1>{mode === 'sign-up' ? 'أنشئ حسابك' : 'تسجيل الدخول'}</h1><p className="page-desc">استخدم رقم الهاتف للدخول فقط؛ لا نرسل رمز تحقق OTP ولا نتحقق من ملكية الرقم. تُحفظ السجلات في Neon ضمن نطاق مشترك، وليست خاصة أو معزولة لكل حساب. لا تُدخل معلومات حساسة.</p><form onSubmit={submit} className="field account-form">{mode === 'sign-up' && <label>الاسم<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" placeholder="اكتب اسمك" required /></label>}<label>رقم الهاتف<input dir="ltr" type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" placeholder="+962 7XXXXXXXX" pattern="[+0-9٠-٩۰-۹()\s-]{8,22}" maxLength={22} required /></label>{error && <p className="account-error" role="alert">{error}</p>}<button className="btn" type="submit">{mode === 'sign-up' ? 'إنشاء الحساب' : 'دخول'} <ArrowLeft size={15} /></button></form><button className="account-switch" type="button" onClick={() => { setMode(mode === 'sign-up' ? 'sign-in' : 'sign-up'); setError(''); }}>{mode === 'sign-up' ? 'لديك حساب؟ سجّل الدخول' : 'ليس لديك حساب؟ أنشئ حسابًا'}</button></div></section></main>;
 }
 function AccountGate({ children }: { children: ReactNode }) { const { account } = useAccount(); const [location] = useLocation(); return account ? <>{children}</> : <Redirect to={`/sign-in?next=${encodeURIComponent(location)}`} />; }
+function ClerkAccountGate({ children }: { children: ReactNode }) { const { isSignedIn, isLoaded } = useAuth(); const [location] = useLocation(); if (!isLoaded) return <main className="auth-loading" aria-busy="true">Loading…</main>; return isSignedIn ? <>{children}</> : <Redirect to={`/sign-in?next=${encodeURIComponent(location)}`} />; }
+function ClerkAuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
+  const next = new URLSearchParams(window.location.search).get('next') || `${basePath}/dashboard`;
+  return <main className="auth-screen" dir="rtl">{mode === 'sign-in'
+    ? <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} forceRedirectUrl={next} />
+    : <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} forceRedirectUrl={next} />}</main>;
+}
+function ClerkAccountProfilePage() {
+  const { user, isLoaded } = useUser(); const { signOut } = useAuth(); const [, setLocation] = useLocation();
+  if (!isLoaded) return <main className="auth-loading" aria-busy="true">Loading…</main>;
+  if (!user) return <Redirect to="/sign-in?next=%2Faccount" />;
+  const phone = user.primaryPhoneNumber?.phoneNumber || '—';
+  return <><ClerkPublicPageNav /><main className="public-section account-profile" dir="rtl"><div className="account-profile-head"><div><div className="eyebrow">AYOUB AI / PROFILE</div><h1>{user.fullName || phone}</h1><p dir="ltr">{phone}</p><p className="page-desc">حسابك محمي عبر Clerk. إدارة رقم الهاتف ووسائل التحقق تتم من إعدادات الحساب.</p></div><UserButton /><button className="btn secondary small" onClick={async () => { await signOut(); setLocation('/'); }}><LogOut size={14} /> تسجيل الخروج</button></div><div className="account-service-grid"><Link href="/irrigation-plan" className="panel account-service-card"><Droplets size={20}/><strong>خطة الري</strong><span>إنشاء وإدارة خطط الري</span></Link><Link href="/chat" className="panel account-service-card"><MessageSquareText size={20}/><strong>محادثات AI</strong><span>افتح المساعد الزراعي</span></Link><Link href="/landscape-editor" className="panel account-service-card"><MapPinned size={20}/><strong>مخطط Landscape</strong><span>تابع مخططاتك</span></Link></div></main></>;
+}
 function AccountProfilePage() {
   const { account, updateProfile, signOut } = useAccount(); const [, setLocation] = useLocation();
   const [name, setName] = useState(account?.name || ''); const [phone, setPhone] = useState(account?.phone || ''); const [address, setAddress] = useState(account?.address || ''); const [notice, setNotice] = useState('');
@@ -468,11 +482,16 @@ function PublicPageNav() {
   const { lang } = useLang(); const { settings } = useAdminSettings(); const { account } = useAccount();
   return <header className="public-header"><nav className="public-nav" style={{ background: settings.primaryColor }} aria-label={tr(lang, 'Main navigation', 'التنقل الرئيسي')}><SiteBrand inverse /><div className="public-nav-links"><Link className="public-nav-link" href="/">{tr(lang, 'Home', 'الرئيسية')}</Link>{(settings.sitePages?.projects ?? true) && <Link className="public-nav-link" href="/economic-feasibility">{tr(lang, 'Economic feasibility', 'الجدوى الاقتصادية')}</Link>}{(settings.sitePages?.quoteRequest ?? true) && <Link className="public-nav-link public-nav-quote-link" href="/plants">{tr(lang, 'Plant guide', 'دليل النباتات')}</Link>}{lang === 'ar' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link" href="/landscape-editor">{tr(lang, 'Landscape', 'لاندسكيب')}</Link>{lang === 'en' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link plant-treatment-nav-link" href="/plant-treatment"><Camera size={14} />{tr(lang, 'Plant treatment', 'معالجة النباتات')}</Link></div><div className="public-nav-actions"><LanguageButton /><Link href={account ? '/account' : '/sign-in'} className="btn secondary small">{account ? tr(lang, 'Profile', 'ملفي') : tr(lang, 'Sign in', 'تسجيل الدخول')}</Link></div></nav></header>;
 }
+function ClerkPublicPageNav() {
+  const { lang } = useLang(); const { settings } = useAdminSettings(); const { isSignedIn, isLoaded } = useAuth();
+  return <header className="public-header"><nav className="public-nav" style={{ background: settings.primaryColor }} aria-label={tr(lang, 'Main navigation', 'التنقل الرئيسي')}><SiteBrand inverse /><div className="public-nav-links"><Link className="public-nav-link" href="/">{tr(lang, 'Home', 'الرئيسية')}</Link><Link className="public-nav-link" href="/plants">{tr(lang, 'Plant guide', 'دليل النباتات')}</Link><Link className="public-nav-link" href="/landscape-editor">{tr(lang, 'Landscape', 'لاندسكيب')}</Link><Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link></div><div className="public-nav-actions"><LanguageButton />{isLoaded && (isSignedIn ? <><Link href="/account" className="btn secondary small">{tr(lang, 'Profile', 'ملفي')}</Link><UserButton /></> : <Link href="/sign-in" className="btn secondary small">{tr(lang, 'Sign in', 'تسجيل الدخول')}</Link>)}</div></nav></header>;
+}
 function PublicPlantTreatmentRoute() { const { lang } = useLang(); return <><PublicPageNav /><PlantTreatmentPage lang={lang} /></>; }
 function PublicLandscapeEditorRoute() { return <AccountGate><PublicPageNav /><LandscapeEditorPage /></AccountGate>; }
 function PublicProjectsRoute() { const { settings } = useAdminSettings(); return <><PublicPageNav /><EconomicFeasibilityPage primaryColor={settings.primaryColor} /></>; }
 function AboutUsRoute() { const { settings } = useAdminSettings(); return <><PublicPageNav /><AboutUsPage primaryColor={settings.primaryColor} /></>; }
 function PublicPlantGuideRoute() { const { lang } = useLang(); return <><PublicPageNav /><PlantGuidePage lang={lang} /></>; }
+function PublicPlantDetailContent() { const { lang } = useLang(); return <PlantDetailPage lang={lang} />; }
 function PublicPlantDetailRoute() { const { lang } = useLang(); return <AccountGate><PublicPageNav /><PlantDetailPage lang={lang} /></AccountGate>; }
 function Protected({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
@@ -1809,13 +1828,13 @@ function PublicPreviewRouter() {
     <Route path="/about" component={AboutUsRoute} />
     <Route path="/economic-feasibility" component={PublicProjectsRoute} />
     <Route path="/plants" component={PublicPlantGuideRoute} />
-    <Route path="/plants/:plantId" component={PublicPlantDetailRoute} />
+    <Route path="/plants/:plantId"><ClerkAccountGate><ClerkPublicPageNav /><PublicPlantDetailContent /></ClerkAccountGate></Route>
     <Route path="/plant-treatment" component={PublicPlantTreatmentRoute} />
-    <Route path="/landscape-editor" component={PublicLandscapeEditorRoute} />
+    <Route path="/landscape-editor"><ClerkAccountGate><ClerkPublicPageNav /><LandscapeEditorPage /></ClerkAccountGate></Route>
     <Route path="/landscape-3d"><AccountGate><PublicPageNav /><Landscape3DPage /></AccountGate></Route>
     <Route path="/admin/login" component={AdminLoginPage} />
     <Route path="/account" component={AccountProfilePage} />
-    <Route path="/sign-in/*?" component={AccountPage} />
+    <Route path="/sign-in/*?" component={AuthSetupPage} />
     <Route path="/admin"><AdminGuard><AdminDashboardPage /></AdminGuard></Route>
     <Route path="/admin/clients"><AdminGuard><AdminClientsRoute /></AdminGuard></Route>
     <Route path="/admin/training"><AdminGuard><AdminTrainingPage /></AdminGuard></Route>
@@ -1835,7 +1854,7 @@ function PublicPreviewRouter() {
 
     <Route path="/admin/plants"><AdminGuard><ManagedCatalogPage /></AdminGuard></Route>
     <Route path="/admin/truck-load-planner"><AdminGuard><AdminTruckLoadPlannerPage /></AdminGuard></Route>
-    <Route path="/sign-up/*?" component={AccountPage} />
+    <Route path="/sign-up/*?" component={AuthSetupPage} />
     <Route component={NotFound} />
   </Switch></ErrorBoundary>;
 }
@@ -1843,17 +1862,18 @@ function Router() {
   const [location] = useLocation();
   return <ErrorBoundary resetKey={location}><Switch>
     <Route path="/" component={RootRoute} />
-    <Route path="/chat" component={AiChatPage} />
-    <Route path="/irrigation-plan"><AccountGate><PublicPageNav /><IrrigationPlanPage /></AccountGate></Route>
+    <Route path="/chat"><ClerkAccountGate><ClerkPublicPageNav /><AiChatPage /></ClerkAccountGate></Route>
+    <Route path="/irrigation-plan"><ClerkAccountGate><ClerkPublicPageNav /><IrrigationPlanPage /></ClerkAccountGate></Route>
     <Route path="/quotes" component={QuoteCatalogPage} />
     <Route path="/economic-feasibility" component={PublicProjectsRoute} />
     <Route path="/plants" component={PublicPlantGuideRoute} />
-    <Route path="/plants/:plantId" component={PublicPlantDetailRoute} />
+    <Route path="/plants/:plantId"><ClerkAccountGate><ClerkPublicPageNav /><PublicPlantDetailContent /></ClerkAccountGate></Route>
     <Route path="/plant-treatment" component={PublicPlantTreatmentRoute} />
-    <Route path="/landscape-editor" component={PublicLandscapeEditorRoute} />
-    <Route path="/landscape-3d"><AccountGate><PublicPageNav /><Landscape3DPage /></AccountGate></Route>
-    <Route path="/sign-in/*?" component={AdminLoginPage} />
-    <Route path="/sign-up/*?"><SignUp routing="path" path={`${basePath}/sign-up`} /></Route>
+    <Route path="/landscape-editor"><ClerkAccountGate><ClerkPublicPageNav /><LandscapeEditorPage /></ClerkAccountGate></Route>
+    <Route path="/landscape-3d"><ClerkAccountGate><ClerkPublicPageNav /><Landscape3DPage /></ClerkAccountGate></Route>
+    <Route path="/sign-in/*?"><ClerkAuthScreen mode="sign-in" /></Route>
+    <Route path="/sign-up/*?"><ClerkAuthScreen mode="sign-up" /></Route>
+    <Route path="/account"><ClerkAccountGate><ClerkAccountProfilePage /></ClerkAccountGate></Route>
     <Route path="/admin/login" component={AdminLoginPage} />
     <Route path="/admin"><AdminGuard><AdminDashboardPage /></AdminGuard></Route>
     <Route path="/admin/clients"><AdminGuard><AdminClientsRoute /></AdminGuard></Route>

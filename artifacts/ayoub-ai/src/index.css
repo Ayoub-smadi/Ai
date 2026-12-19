@@ -180,6 +180,10 @@ h1,h2,h3,p { margin-top:0; } h1 {font-size:clamp(30px,4vw,43px);letter-spacing:-
 .public-nav .lang-toggle:hover{background:#fff;color:#020618;border-color:#fff;}
 .public-nav .btn.secondary{background:#fff;color:#020618;border-color:#fff;}
 .public-nav .btn.secondary:hover{background:transparent;color:#fff;border-color:#ffffff70;}
+.auth-screen{min-height:100svh;display:grid;place-items:center;padding:32px 18px;background:#020618;}
+.auth-screen .cl-rootBox{width:min(100%,440px);}
+.auth-screen .cl-cardBox{width:100%;}
+.auth-loading{min-height:60vh;display:grid;place-items:center;color:#02061888;font:14px var(--app-font-mono);}
 .public-hero{max-width:1270px;margin:auto;padding:92px clamp(22px,7vw,104px) 104px;display:grid;grid-template-columns:1.02fr .98fr;gap:40px;align-items:center;}
 .hero-copy h1{font-size:clamp(48px,7.5vw,89px);max-width:700px;line-height:.99;letter-spacing:-.075em;margin:0 0 24px;font-weight:600;}
 .hero-copy h1 span{display:block;}
