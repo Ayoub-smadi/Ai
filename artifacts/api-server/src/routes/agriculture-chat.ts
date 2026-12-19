@@ -47,6 +47,40 @@ const irrigationResultSchema = z.object({
     citations: z.array(z.object({ title: z.string().trim().min(2).max(200), url: z.string().url() }).strict()).min(1).max(4),
   }).strict()).min(1).max(6),
 }).strict();
+const irrigationOutputJsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    summaryAr: { type: "string" },
+    plants: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          id: { type: "string" },
+          litersPerPlant: { type: "number" },
+          intervalDays: { type: "integer" },
+          recommendationAr: { type: "string" },
+          citations: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                title: { type: "string" },
+                url: { type: "string", enum: irrigationSources.map((source) => source.url) },
+              },
+              required: ["title", "url"],
+            },
+          },
+        },
+        required: ["id", "litersPerPlant", "intervalDays", "recommendationAr", "citations"],
+      },
+    },
+  },
+  required: ["summaryAr", "plants"],
+} as const;
 
 const OUT_OF_SCOPE_REPLY = "هذا السؤال خارج نطاق خدماتي. أستطيع مساعدتك فقط في الزراعة والنباتات والري والتسميد وعلاج مشاكل النباتات وتصميم الحدائق.";
 const WINDOW_MS = 60_000;
@@ -150,6 +184,10 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
       const completion = await client.chat.completions.create({
         model: process.env.PLANT_ADVISOR_MODEL || process.env.OPENAI_MODEL || "gpt-6-luna",
         max_completion_tokens: 3200,
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "irrigation_plan", strict: true, schema: irrigationOutputJsonSchema },
+        },
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: [
@@ -166,9 +204,15 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
         ],
       });
       const content = completion.choices[0]?.message.content?.trim();
-      if (!content) { res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return; }
+      if (!content) {
+        req.log.warn({ requestId: req.id, reason: "empty_model_content" }, "Irrigation AI returned no content");
+        res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return;
+      }
       let decoded: unknown;
-      try { decoded = JSON.parse(content); } catch { res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return; }
+      try { decoded = JSON.parse(content); } catch {
+        req.log.warn({ requestId: req.id, reason: "invalid_json" }, "Irrigation AI returned invalid JSON");
+        res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return;
+      }
       const validated = irrigationResultSchema.safeParse(decoded);
       const sourceByUrl = new Map<string, (typeof irrigationSources)[number]>(irrigationSources.map((source) => [source.url, source]));
       const submittedIds = irrigationPlants!.map((plant) => plant.id);
@@ -179,6 +223,15 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
           new Set(returnedIds).size !== returnedIds.length ||
           submittedIds.some((id) => !returnedIds.includes(id)) ||
           validated.data.plants.some((plant) => plant.citations.some((citation) => !sourceByUrl.has(citation.url)))) {
+        req.log.warn({
+          requestId: req.id,
+          reason: validated.success ? "ids_or_citations_mismatch" : "schema_validation_failed",
+          submittedPlantCount: submittedIds.length,
+          returnedPlantCount: returnedIds.length,
+          invalidCitationCount: validated.success
+            ? validated.data.plants.reduce((count, plant) => count + plant.citations.filter((citation) => !sourceByUrl.has(citation.url)).length, 0)
+            : undefined,
+        }, "Irrigation AI result failed validation");
         res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return;
       }
       const plants = validated.data.plants.map((plant) => ({
