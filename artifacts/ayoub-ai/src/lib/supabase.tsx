@@ -3,18 +3,11 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 
 const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.SUPABASE_ANON_KEY;
-
 export const supabase = url && anonKey
   ? createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
 
-export type AppAuthContextValue = {
-  user: User | null;
-  session: Session | null;
-  isLoaded: boolean;
-  isSignedIn: boolean;
-  signOut: (options?: { redirectUrl?: string }) => Promise<void>;
-};
+export type AppAuthContextValue = { user: User | null; session: Session | null; isLoaded: boolean; isSignedIn: boolean; signOut: (options?: { redirectUrl?: string }) => Promise<void> };
 const AuthContext = createContext<AppAuthContextValue>({ user: null, session: null, isLoaded: false, isSignedIn: false, signOut: async () => undefined });
 
 export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
@@ -35,3 +28,19 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
 export function useAuth() { return useContext(AuthContext); }
 export function useUser() { const auth = useAuth(); return { user: auth.user, isLoaded: auth.isLoaded }; }
 export function getCurrentAccessToken(): Promise<string | null> { return supabase?.auth.getSession().then(({ data }) => data.session?.access_token ?? null) ?? Promise.resolve(null); }
+
+export async function signInWithGoogle(nextPath = '/') {
+  if (!supabase) throw new Error('Supabase غير مهيأ بعد.');
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${nextPath}` } });
+  if (error) throw error;
+}
+
+export async function uploadImageToSupabase(dataUrl: string, path: string): Promise<string> {
+  if (!supabase) throw new Error('Supabase غير مهيأ بعد.');
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  const { error } = await supabase.storage.from('site-images').upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
+  if (error) throw error;
+  const { data } = supabase.storage.from('site-images').getPublicUrl(path);
+  return data.publicUrl;
+}

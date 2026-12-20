@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef, createContext, useContext, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { supabase, SupabaseAuthProvider, useAuth, useUser, getCurrentAccessToken } from '@/lib/supabase';
+import { supabase, SupabaseAuthProvider, useAuth, useUser, getCurrentAccessToken, signInWithGoogle, uploadImageToSupabase } from '@/lib/supabase';
 import { setAuthTokenGetter } from '@workspace/api-client-react';
 import {
   Activity, ArrowDown, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Bot, Building2, Camera, Check, Copy,
@@ -107,7 +107,8 @@ function SupabaseAuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     const result = mode === 'sign-up' ? await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } }) : await supabase.auth.signInWithPassword({ email, password });
     if (result.error) { setError(result.error.message); return; } if (mode === 'sign-up' && !result.data.session) { setNotice('تم إنشاء الحساب. افحص بريدك الإلكتروني لتأكيد الحساب ثم سجّل الدخول.'); return; } window.location.assign(next);
   };
-  return <main className="auth-screen" dir="rtl"><div className="panel form-card account-card" style={{ maxWidth: 440, margin: '60px auto' }}><div className="eyebrow">AYOUB AI / ACCOUNT</div><h1>{mode === 'sign-in' ? 'تسجيل الدخول' : 'إنشاء حساب'}</h1><form onSubmit={submit} className="field account-form">{mode === 'sign-up' && <label>الاسم<input value={name} onChange={e => setName(e.target.value)} required /></label>}<label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label><label>كلمة المرور<input type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={6} required /></label>{error && <p className="account-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}<button className="btn" type="submit">{mode === 'sign-in' ? 'دخول' : 'إنشاء الحساب'} <ArrowLeft size={15} /></button></form><Link className="account-switch" href={mode === 'sign-in' ? '/sign-up' : '/sign-in'}>{mode === 'sign-in' ? 'ليس لديك حساب؟ أنشئ حسابًا' : 'لديك حساب؟ سجّل الدخول'}</Link></div></main>;
+  const googleLogin = async () => { setError(''); try { await signInWithGoogle(next); } catch (error) { setError(error instanceof Error ? error.message : 'تعذر تسجيل الدخول عبر Google.'); } };
+  return <main className="auth-screen" dir="rtl"><div className="panel form-card account-card" style={{ maxWidth: 440, margin: '60px auto' }}><div className="eyebrow">AYOUB AI / ACCOUNT</div><h1>{mode === 'sign-in' ? 'تسجيل الدخول' : 'إنشاء حساب'}</h1><button className="btn secondary" type="button" onClick={() => void googleLogin()}>المتابعة باستخدام Google</button><div className="page-desc" style={{ textAlign: 'center', margin: '12px 0' }}>أو</div><form onSubmit={submit} className="field account-form">{mode === 'sign-up' && <label>الاسم<input value={name} onChange={e => setName(e.target.value)} required /></label>}<label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label><label>كلمة المرور<input type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={6} required /></label>{error && <p className="account-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}<button className="btn" type="submit">{mode === 'sign-in' ? 'دخول' : 'إنشاء الحساب'} <ArrowLeft size={15} /></button></form><Link className="account-switch" href={mode === 'sign-in' ? '/sign-up' : '/sign-in'}>{mode === 'sign-in' ? 'ليس لديك حساب؟ أنشئ حسابًا' : 'لديك حساب؟ سجّل الدخول'}</Link></div></main>;
 }
 type ProfileActivity = { path: string; label: string; visitedAt: string };
 const activityLabel = (path: string) => path.startsWith('/chat') ? 'محادثة AI' : path.startsWith('/landscape-editor') || path.startsWith('/landscape-3d') ? 'اللاندسكيب' : path.startsWith('/irrigation-plan') ? 'خطة الري' : path.startsWith('/economic-feasibility') ? 'الجدوى الاقتصادية' : path.startsWith('/plant-treatment') ? 'معالجة النباتات' : path.startsWith('/plants/') ? 'تفاصيل نبتة' : path.startsWith('/plants') ? 'دليل النباتات' : path;
@@ -1771,18 +1772,20 @@ function AdminDashboardPage() {
     event.target.value = '';
     if (!files.length) return;
     setHeroSlideUploading(true);
-    setHeroSlideStatus('جارٍ تجهيز الصور وضغطها لتناسب الرفع من الهاتف...');
+    setHeroSlideStatus('جارٍ ضغط الصور ورفعها إلى Supabase Storage...');
     try {
       const slides: HeroSlide[] = [];
       for (const [index, file] of files.entries()) {
-        const src = await compressHeroSlideImage(file);
-        slides.push({ id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`, src, alt: file.name || `صورة الصفحة الرئيسية ${index + 1}` });
+        const compressed = await compressHeroSlideImage(file);
+        const id = `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`;
+        const src = await uploadImageToSupabase(compressed, `hero/${id}.jpg`);
+        slides.push({ id, src, alt: file.name || `صورة الصفحة الرئيسية ${index + 1}` });
       }
       update({ heroSlides: [...heroSlides, ...slides] });
       setHeroSlideStatus(`تمت إضافة ${slides.length} ${slides.length === 1 ? 'صورة' : 'صور'} بنجاح.`);
     } catch (error) {
       const isQuota = error instanceof DOMException && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED');
-      setHeroSlideStatus(isQuota ? 'مساحة التخزين في المتصفح ممتلئة. احذف بعض الصور القديمة ثم أعد المحاولة.' : error instanceof Error ? error.message : 'تعذر إضافة الصور. جرّب صورة أخرى.');
+      setHeroSlideStatus(isQuota ? 'تعذر رفع الصور إلى Supabase Storage. تأكد من وجود bucket باسم site-images وسياسات الرفع.' : error instanceof Error ? error.message : 'تعذر إضافة الصور. جرّب صورة أخرى.');
     } finally {
       setHeroSlideUploading(false);
     }
