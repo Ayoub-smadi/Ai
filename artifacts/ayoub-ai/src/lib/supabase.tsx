@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 
 const url = import.meta.env.VITE_SUPABASE_URL || import.meta.env.SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.SUPABASE_ANON_KEY;
+export const adminEmail = (import.meta.env.VITE_ADMIN_EMAIL || 'smadiayoub1@gmail.com').trim().toLowerCase();
 export const supabase = url && anonKey
   ? createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
@@ -27,6 +28,7 @@ export function SupabaseAuthProvider({ children }: { children: ReactNode }) {
 }
 export function useAuth() { return useContext(AuthContext); }
 export function useUser() { const auth = useAuth(); return { user: auth.user, isLoaded: auth.isLoaded }; }
+export function isAdminUser(user: User | null): boolean { return Boolean(user?.email && user.email.trim().toLowerCase() === adminEmail); }
 export function getCurrentAccessToken(): Promise<string | null> { return supabase?.auth.getSession().then(({ data }) => data.session?.access_token ?? null) ?? Promise.resolve(null); }
 
 export async function signInWithGoogle(nextPath = '/') {
