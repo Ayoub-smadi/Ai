@@ -18,8 +18,6 @@ let recoveryTimer: number | undefined;
 let retryDelay = 500;
 const pendingWrites = new Map<string, string>();
 const pendingDeletes = new Set<string>();
-let durableLocalStorage: Storage | null = null;
-let durableSessionStorage: Storage | null = null;
 
 function shouldPersist(key: string): boolean {
   return Boolean(key) && key.length <= 512 && !excludedKeyPatterns.some((pattern) => pattern.test(key));
@@ -61,34 +59,11 @@ class MemoryStorage implements Storage {
 const memoryStorage = new MemoryStorage();
 function installMemoryOnlyStorage(): void {
   if (typeof window === "undefined") return;
-  try { durableLocalStorage = window.localStorage; } catch { durableLocalStorage = null; }
-  try { durableSessionStorage = window.sessionStorage; } catch { durableSessionStorage = null; }
   Object.defineProperty(window, "localStorage", { configurable: true, value: memoryStorage });
   Object.defineProperty(window, "sessionStorage", { configurable: true, value: new MemoryStorage() });
 }
 installMemoryOnlyStorage();
 if (typeof window !== "undefined") window.addEventListener("pagehide", () => { void flushPendingWrites(true); });
-
-function legacyEntries(storage: Storage | null): Array<{ key: string; value: string }> {
-  if (!storage) return [];
-  const entries: Array<{ key: string; value: string }> = [];
-  try {
-    for (let i = 0; i < storage.length; i += 1) {
-      const key = storage.key(i);
-      if (!key || !shouldPersist(key)) continue;
-      const value = storage.getItem(key);
-      if (value !== null) {
-        if (new TextEncoder().encode(value).byteLength > MAX_VALUE_BYTES) {
-          throw new Error(`القيمة القديمة للمفتاح ${key} أكبر من حد النقل الآمن إلى Supabase.`);
-        }
-        entries.push({ key, value });
-      }
-    }
-  } catch (error) {
-    throw error instanceof Error ? error : new Error("تعذرت قراءة كل بيانات المتصفح القديمة بأمان.");
-  }
-  return entries;
-}
 
 async function fetchRemoteEntries(): Promise<Array<{ key: string; value: string }>> {
   let lastError: Error | null = null;
@@ -203,34 +178,15 @@ async function flushPendingWrites(keepalive = false): Promise<void> {
   }
 }
 
-/** Loads durable values from Supabase, then falls back to the browser copy and retries in the background. */
+/** Loads durable values from Supabase. During an outage, writes stay in memory and retry; browser storage is never used as a durable source. */
 export async function bootstrapRemoteStorage(): Promise<void> {
   if (typeof window === "undefined" || bootstrapped) return;
-  const oldLocal = legacyEntries(durableLocalStorage);
-  const oldSession = legacyEntries(durableSessionStorage);
   let remoteEntries: Array<{ key: string; value: string }> = [];
   try {
     remoteEntries = await fetchRemoteEntries();
-    const remoteValues = new Map(remoteEntries.map((entry) => [entry.key, entry.value]));
-    const legacyEntriesToMigrate = [...oldLocal, ...oldSession].filter((entry) => remoteValues.get(entry.key) !== entry.value);
-    const migrationTime = new Date().toISOString();
-    const backups = legacyEntriesToMigrate
-      .filter((entry) => remoteValues.has(entry.key))
-      .flatMap((entry, index) => {
-        const archiveId = `${Date.now()}_${index}_${Math.random().toString(36).slice(2, 8)}`;
-        return [
-          { key: `__supabase_migration_backup_data_${archiveId}`, value: remoteValues.get(entry.key)! },
-          { key: `__supabase_migration_backup_meta_${archiveId}`, value: JSON.stringify({ originalKey: entry.key, archivedAt: migrationTime }) },
-        ];
-      });
-    if (backups.length) await uploadEntries(backups);
-    if (legacyEntriesToMigrate.length) await uploadEntries(legacyEntriesToMigrate);
-    memoryStorage.seed([...remoteEntries, ...legacyEntriesToMigrate]);
-    try { durableLocalStorage?.clear(); } catch { /* Keep the browser copy if cleanup is temporarily blocked. */ }
-    try { durableSessionStorage?.clear(); } catch { /* Keep the browser copy if cleanup is temporarily blocked. */ }
+    memoryStorage.seed(remoteEntries);
   } catch (error) {
-    // A Supabase cold start or short outage must not make the whole site unusable.
-    memoryStorage.seed([...remoteEntries, ...oldLocal, ...oldSession]);
+    // A short outage must not make the UI unusable, but no browser copy is treated as durable data.
     window.dispatchEvent(new CustomEvent("supabase-storage-error", { detail: error }));
     scheduleRemoteRecovery(1_000);
   }
