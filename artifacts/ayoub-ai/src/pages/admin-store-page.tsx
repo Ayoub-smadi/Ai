@@ -3,6 +3,7 @@ import { ArrowRight, ImagePlus, Pencil, Plus, Save, Search, Trash2, Upload, X } 
 import { Link } from 'wouter';
 import { getStoreProducts, saveStoreProducts, STORE_PRODUCTS_STORAGE_KEY, resolveStoreProductImage, type StoreProduct, type StoreProductVariant } from '@/data/site-content';
 import { moveAdminEntityToTrash } from '@/lib/admin-document-storage';
+import { uploadImageToSupabase } from '@/lib/supabase';
 import './admin-store-image-upload.css';
 import './store-image-size.css';
 
@@ -81,7 +82,8 @@ export default function AdminStorePage() {
     setUploading(true);
     setError('');
     try {
-      const image = await compressStoreImage(file);
+      const compressed = await compressStoreImage(file);
+      const image = await uploadImageToSupabase(compressed, `products/${draft.id || 'new'}/${Date.now()}.jpg`);
       updateDraft({ image });
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'تعذر تجهيز الصورة. حاول مرة أخرى.');

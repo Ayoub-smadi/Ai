@@ -3,6 +3,7 @@ import { ArrowLeft, ImagePlus, Leaf, Pencil, Plus, Search, Trash2, Upload, X } f
 import { Link } from 'wouter';
 import { getUserAddedManagedPlantCategories, getUserAddedManagedPlants, MANAGED_PLANTS_STORAGE_KEY, saveManagedPlantCategories, saveManagedPlants, type ManagedPlant, type ManagedPlantCategory } from '@/data/managed-plants';
 import { moveAdminEntityToTrash } from '@/lib/admin-document-storage';
+import { uploadImageToSupabase } from '@/lib/supabase';
 import './managed-catalog-care.css';
 
 type PlantDraft = Pick<ManagedPlant, 'nameAr' | 'nameEn' | 'scientificName' | 'descriptionAr' | 'descriptionEn' | 'categoryId' | 'categoryAr' | 'image' | 'landscapeIcon' | 'plantingSeasonAr' | 'plantingSeasonEn' | 'preferredClimateAr' | 'preferredClimateEn' | 'soilTypeAr' | 'soilTypeEn'>;
@@ -62,10 +63,16 @@ export default function ManagedCatalogPage() {
     if (!file || !draft) return;
     if (!file.type.startsWith('image/')) { setNotice('اختر ملف صورة صالحًا.'); event.target.value = ''; return; }
     if (file.size > MAX_IMAGE_BYTES) { setNotice('حجم الصورة أكبر من 2 ميغابايت. صغّر الصورة ثم أعد رفعها.'); event.target.value = ''; return; }
-    const reader = new FileReader();
-    reader.onload = () => setDraft((current) => current ? { ...current, [kind]: String(reader.result) } : current);
-    reader.onerror = () => setNotice('تعذر قراءة الصورة. حاول مرة أخرى.');
-    reader.readAsDataURL(file);
+    void (async () => {
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('تعذر قراءة الصورة.')); reader.readAsDataURL(file); });
+        const path = `plants/${editingId || 'new'}/${kind}-${Date.now()}.jpg`;
+        const url = await uploadImageToSupabase(dataUrl, path);
+        setDraft((current) => current ? { ...current, [kind]: url } : current);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : 'تعذر رفع الصورة إلى Supabase Storage.');
+      }
+    })();
     event.target.value = '';
   };
   const addCategory = () => {

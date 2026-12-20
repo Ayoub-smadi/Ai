@@ -3,6 +3,7 @@ import { ArrowRight, ImagePlus, Pencil, Plus, Save, Trash2, Upload, X } from 'lu
 import { Link } from 'wouter';
 import { getPortfolioProjects, PORTFOLIO_PROJECTS_STORAGE_KEY, savePortfolioProjects, type PortfolioProject } from '@/data/site-content';
 import { moveAdminEntityToTrash } from '@/lib/admin-document-storage';
+import { uploadImageToSupabase } from '@/lib/supabase';
 import './admin-projects-image-upload.css';
 
 const blankProject = (): PortfolioProject => ({ id: '', name: '', category: '', description: '', image: '', images: [], location: '', date: '' });
@@ -81,7 +82,10 @@ export default function AdminProjectsPage() {
     if (files.length <= room) setError('');
     try {
       const added: string[] = [];
-      for (const file of selected) added.push(await compressProjectImage(file));
+      for (const [index, file] of selected.entries()) {
+        const compressed = await compressProjectImage(file);
+        added.push(await uploadImageToSupabase(compressed, `projects/${draft.id || 'new'}/${Date.now()}-${index}.jpg`));
+      }
       updateDraft({ images: [...currentImages, ...added], image: currentImages[0] || added[0] || '' });
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'تعذر تجهيز الصورة. حاول مرة أخرى.');
