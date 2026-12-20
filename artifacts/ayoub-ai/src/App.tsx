@@ -1870,6 +1870,7 @@ function Router() {
     <Route path="/chat"><SupabaseAccountGate><SupabasePublicPageNav /><AiChatPage /></SupabaseAccountGate></Route>
     <Route path="/irrigation-plan"><SupabaseAccountGate><SupabasePublicPageNav /><IrrigationPlanPage /></SupabaseAccountGate></Route>
     <Route path="/quotes" component={QuoteCatalogPage} />
+    <Route path="/about" component={AboutUsRoute} />
     <Route path="/economic-feasibility" component={PublicProjectsRoute} />
     <Route path="/plants" component={PublicPlantGuideRoute} />
     <Route path="/plants/:plantId"><SupabaseAccountGate><SupabasePublicPageNav /><PublicPlantDetailContent /></SupabaseAccountGate></Route>
