@@ -1217,7 +1217,7 @@ function AdminLoginPage() {
   const [, setLocation] = useLocation();
   const [isLoginFormVisible, setIsLoginFormVisible] = useState(false);
   const [username, setUsername] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState('');
-  const submit = (event: FormEvent) => { event.preventDefault(); if (username === 'Ayoub' && password === 'Ayoub123') { localStorage.setItem('qadri-admin-session', 'active'); sessionStorage.removeItem('qadri-admin-order-summary-shown-v1'); activateOrderAlertsFromUserGesture(); setLocation('/admin'); } else setError('اسم المستخدم أو كلمة السر غير صحيحة.'); };
+  const submit = (event: FormEvent) => { event.preventDefault(); const normalizedUsername = username.trim().toLocaleLowerCase(); if (normalizedUsername === 'ayoub' && password === 'Ayoub123') { localStorage.setItem('qadri-admin-session', 'active'); sessionStorage.removeItem('qadri-admin-order-summary-shown-v1'); activateOrderAlertsFromUserGesture(); setLocation('/admin'); } else setError('اسم المستخدم أو كلمة السر غير صحيحة.'); };
   const hideLoginForm = () => { setIsLoginFormVisible(false); setUsername(''); setPassword(''); setError(''); };
   return (
     <main className="admin-login-page" dir="rtl">
