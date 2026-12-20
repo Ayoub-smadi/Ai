@@ -223,13 +223,7 @@ const BRAND_LOGO_URL = '/alqadri-logo.png';
 const legacyBrandLogoUrls = new Set(['/chatbot.png', '/api/images/img-ff62d519fff1cfef7e1c1679']);
 const resolveDocumentLogo = (url?: string) => !url || legacyBrandLogoUrls.has(url) ? BRAND_LOGO_URL : url;
 const defaultAdminSettings: AdminSettings = { brandNameEn: 'Your Smart Agricultural Guide', brandNameAr: 'دليلك الزراعي الذكي', phone: '0777772211', primaryColor: '#020618', logoUrl: '/chatbot.png', heroTitleEn: 'A smarter\npartner for\nhealthier crops.', heroTitleAr: 'مهندس زراعي ذكي\nيساعدك على\nرعاية نباتاتك.', heroDescriptionEn: '', heroDescriptionAr: '', socialLinks: [], heroSlides: [{ id: 'default-hero-slide', src: '/hero-slide-1.png', alt: 'QADRI AI visual' }], sitePages: { projects: true, quoteRequest: true, store: true }, newsTickerEnabled: false, newsTickerText: '' };
-const migrateBrandName = (settings: AdminSettings): AdminSettings => {
-  settings.brandNameEn = defaultAdminSettings.brandNameEn;
-  settings.brandNameAr = defaultAdminSettings.brandNameAr;
-  settings.heroDescriptionEn = '';
-  settings.heroDescriptionAr = '';
-  return settings;
-};
+const migrateBrandName = (settings: AdminSettings): AdminSettings => settings;
 const AdminSettingsContext = createContext<{ settings: AdminSettings; update: (patch: Partial<AdminSettings>) => void }>({ settings: defaultAdminSettings, update: () => undefined });
 function AdminSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AdminSettings>(() => { try { const saved = JSON.parse(localStorage.getItem('qadri-admin-settings') || '{}'); const normalized = migrateBrandName({ ...defaultAdminSettings, ...saved }); localStorage.setItem('qadri-admin-settings', JSON.stringify(normalized)); return normalized; } catch { return defaultAdminSettings; } });
