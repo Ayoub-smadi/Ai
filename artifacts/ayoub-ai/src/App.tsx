@@ -108,7 +108,32 @@ function SupabaseAuthScreen({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     if (result.error) { setError(result.error.message); return; } if (mode === 'sign-up' && !result.data.session) { setNotice('تم إنشاء الحساب. افحص بريدك الإلكتروني لتأكيد الحساب ثم سجّل الدخول.'); return; } window.location.assign(next);
   };
   const googleLogin = async () => { setError(''); try { await signInWithGoogle(next); } catch (error) { setError(error instanceof Error ? error.message : 'تعذر تسجيل الدخول عبر Google.'); } };
-  return <main className="auth-screen" dir="rtl"><div className="panel form-card account-card" style={{ maxWidth: 440, margin: '60px auto' }}><div className="eyebrow">AYOUB AI / ACCOUNT</div><h1>{mode === 'sign-in' ? 'تسجيل الدخول' : 'إنشاء حساب'}</h1><button className="btn secondary" type="button" onClick={() => void googleLogin()}>المتابعة باستخدام Google</button><div className="page-desc" style={{ textAlign: 'center', margin: '12px 0' }}>أو</div><form onSubmit={submit} className="field account-form">{mode === 'sign-up' && <label>الاسم<input value={name} onChange={e => setName(e.target.value)} required /></label>}<label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label><label>كلمة المرور<input type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={6} required /></label>{error && <p className="account-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}<button className="btn" type="submit">{mode === 'sign-in' ? 'دخول' : 'إنشاء الحساب'} <ArrowLeft size={15} /></button></form><Link className="account-switch" href={mode === 'sign-in' ? '/sign-up' : '/sign-in'}>{mode === 'sign-in' ? 'ليس لديك حساب؟ أنشئ حسابًا' : 'لديك حساب؟ سجّل الدخول'}</Link></div></main>;
+  return (
+    <main className="auth-screen" dir="rtl">
+      <div className="auth-layout">
+        <section className="auth-story-panel" aria-label="Smart Agricultural Guide">
+          <div className="auth-story-brand"><span className="auth-brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 27V14m0 7c-6 0-9-3-9-8 6 0 9 3 9 8Zm0-5c0-6 3-9 9-9 0 6-3 9-9 9Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span><span>SMART AGRICULTURAL GUIDE</span></div>
+          <div className="auth-story-copy"><span className="auth-story-kicker">زراعة أذكى تبدأ من هنا</span><h2>معرفة تنمّي<br />كل موسم.</h2><p>إرشاد زراعي ذكي يساعدك على رعاية نباتاتك واتخاذ قرارات أفضل، خطوةً بخطوة.</p></div>
+          <div className="auth-botanical-art" aria-hidden="true"><svg viewBox="0 0 250 250" fill="none"><path d="M124 230V111m0 82c-53 0-79-27-79-79 53 0 79 27 79 79Zm0-45c0-59 29-88 87-88 0 59-29 88-87 88Zm0-42c0-39-19-58-57-58 0 39 19 58 57 58Z" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="124" cy="119" r="105" stroke="currentColor" strokeOpacity=".18"/></svg></div>
+          <div className="auth-story-foot"><span className="auth-live-dot" /> دليل عملي، لموسم أكثر ازدهارًا</div>
+        </section>
+        <section className="auth-form-panel">
+          <div className="auth-form-heading"><div className="auth-eyebrow">Smart Agricultural Guide <span>/</span> ACCOUNT</div><h1>{mode === 'sign-in' ? 'مرحبًا بعودتك' : 'ابدأ رحلتك الزراعية'}</h1><p>{mode === 'sign-in' ? 'سجّل الدخول لمتابعة أدواتك وخططك الزراعية.' : 'أنشئ حسابك للوصول إلى إرشاد زراعي يناسب احتياجاتك.'}</p></div>
+          <button className="auth-google-btn" type="button" onClick={() => void googleLogin()}><img src="/google-g-logo.png" alt="" aria-hidden="true" /><span>المتابعة باستخدام Google</span></button>
+          <div className="auth-divider"><span>أو باستخدام البريد الإلكتروني</span></div>
+          <form onSubmit={submit} className="auth-form">
+            {mode === 'sign-up' && <label>الاسم<input value={name} onChange={e => setName(e.target.value)} autoComplete="name" placeholder="اكتب اسمك" required /></label>}
+            <label>البريد الإلكتروني<input dir="ltr" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="name@example.com" required /></label>
+            <label>كلمة المرور<input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} placeholder="••••••••" minLength={6} required /></label>
+            {error && <p className="account-error auth-message" role="alert">{error}</p>}
+            {notice && <p className="auth-notice" role="status">{notice}</p>}
+            <button className="auth-submit-btn" type="submit">{mode === 'sign-in' ? 'تسجيل الدخول' : 'إنشاء الحساب'} <ArrowLeft size={17} /></button>
+          </form>
+          <div className="auth-form-footer"><Link className="account-switch" href={mode === 'sign-in' ? '/sign-up' : '/sign-in'}>{mode === 'sign-in' ? 'ليس لديك حساب؟ أنشئ حسابًا' : 'لديك حساب؟ سجّل الدخول'}</Link></div>
+        </section>
+      </div>
+    </main>
+  );
 }
 type ProfileActivity = { path: string; label: string; visitedAt: string };
 const activityLabel = (path: string) => path.startsWith('/chat') ? 'محادثة AI' : path.startsWith('/landscape-editor') || path.startsWith('/landscape-3d') ? 'اللاندسكيب' : path.startsWith('/irrigation-plan') ? 'خطة الري' : path.startsWith('/economic-feasibility') ? 'الجدوى الاقتصادية' : path.startsWith('/plant-treatment') ? 'معالجة النباتات' : path.startsWith('/plants/') ? 'تفاصيل نبتة' : path.startsWith('/plants') ? 'دليل النباتات' : path;
