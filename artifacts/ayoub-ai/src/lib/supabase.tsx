@@ -41,8 +41,19 @@ export async function uploadImageToSupabase(dataUrl: string, path: string): Prom
   if (!supabase) throw new Error('Supabase غير مهيأ بعد.');
   const response = await fetch(dataUrl);
   const blob = await response.blob();
-  const { error } = await supabase.storage.from('site-images').upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
-  if (error) throw error;
-  const { data } = supabase.storage.from('site-images').getPublicUrl(path);
+  const contentType = blob.type.toLowerCase();
+  const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
+  if (!allowedImageTypes.has(contentType)) {
+    throw new Error('صيغة الصورة غير مدعومة. استخدم JPEG أو PNG أو WebP أو GIF أو AVIF.');
+  }
+  const bucket = supabase.storage.from('site-images');
+  const { error } = await bucket.upload(path, blob, { contentType, upsert: true, cacheControl: '3600' });
+  if (error) {
+    if (/row.level security|security policy|not authorized/i.test(error.message)) {
+      throw new Error('رفض Supabase رفع الصورة. شغّل سياسات التخزين المرفقة للمشرف على bucket site-images، وتأكد من تطابق بريد المشرف.');
+    }
+    throw error;
+  }
+  const { data } = bucket.getPublicUrl(path);
   return data.publicUrl;
 }
