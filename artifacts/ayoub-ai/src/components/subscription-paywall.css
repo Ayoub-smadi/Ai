@@ -10,7 +10,8 @@
 .subscription-plan strong{margin-top:9px;font-size:32px;letter-spacing:-.05em}
 .subscription-plan span{color:#435849;font-size:13px}
 .subscription-plan small{margin-top:5px;color:#849088;font-size:11px}
-.subscription-plan button{width:100%;margin-top:auto;padding:9px 11px;border:0;border-radius:10px;background:#e7ece6;color:#69756b;font-size:12px;font-weight:700;cursor:not-allowed}
+.subscription-plan button{width:100%;margin-top:auto;padding:9px 11px;border:0;border-radius:10px;background:#237347;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.subscription-plan button:hover{background:#195c37}
 .subscription-includes{margin-top:17px;padding:17px 19px;border-radius:16px;background:#eef4eb}
 .subscription-includes strong{font-size:14px}
 .subscription-includes ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px;margin:12px 0 0;padding-inline-start:20px;color:#405446;font-size:13px;line-height:1.5}

@@ -2,69 +2,116 @@ import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { aiUsageTable, db, subscriptionEntitlementsTable } from "@workspace/db";
 
-export const FREE_LIMITS = { chat: 3, plantAnalysis: 1 } as const;
-// AI remains open for testing until billing is explicitly enabled.
-export const AI_BILLING_ENABLED = process.env.AI_BILLING_ENABLED === "true";
+export const FREE_LIMITS = {
+  chat: 2,
+  feasibility: 1,
+  irrigation: 1,
+  landscape: 1,
+  plantTreatment: 1,
+} as const;
 export type FreeFeature = keyof typeof FREE_LIMITS;
 
+export const SUBSCRIPTION_PLANS = [
+  { id: "starter", name: "Starter", priceUsd: 9.99, interval: "month" },
+  {
+    id: "professional",
+    name: "Professional",
+    priceUsd: 24.99,
+    interval: "month",
+  },
+  { id: "business", name: "Business", priceUsd: 59.99, interval: "month" },
+] as const;
+
+/** Accept only opaque, client-generated persistent guest identifiers or established account IDs.
+ * The raw identifier is never stored or logged; only its SHA-256 digest is used as the DB key.
+ */
 export function accountKeyFrom(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const accountId = value.trim();
-  if (!/^user-[A-Za-z0-9_-]{8,120}$/.test(accountId)) return null;
-  return createHash("sha256").update(accountId).digest("hex");
+  const id = value.trim();
+  if (!(
+    /^[A-Za-z0-9_-]{24,128}$/.test(id) || /^user-[A-Za-z0-9_-]{8,120}$/.test(id)
+  ))
+    return null;
+  return createHash("sha256").update(id, "utf8").digest("hex");
 }
 
 async function activeSubscription(accountKey: string) {
   const [subscription] = await db
-    .select({ planId: subscriptionEntitlementsTable.planId, startsAt: subscriptionEntitlementsTable.startsAt, expiresAt: subscriptionEntitlementsTable.expiresAt })
+    .select({
+      planId: subscriptionEntitlementsTable.planId,
+      startsAt: subscriptionEntitlementsTable.startsAt,
+      expiresAt: subscriptionEntitlementsTable.expiresAt,
+    })
     .from(subscriptionEntitlementsTable)
-    .where(and(
-      eq(subscriptionEntitlementsTable.accountKey, accountKey),
-      eq(subscriptionEntitlementsTable.status, "active"),
-    ))
+    .where(
+      and(
+        eq(subscriptionEntitlementsTable.accountKey, accountKey),
+        eq(subscriptionEntitlementsTable.status, "active"),
+      ),
+    )
     .limit(1);
   const now = Date.now();
-  return subscription && subscription.startsAt.getTime() <= now && subscription.expiresAt.getTime() > now ? subscription : null;
+  return subscription &&
+    subscription.startsAt.getTime() <= now &&
+    subscription.expiresAt.getTime() > now
+    ? subscription
+    : null;
 }
 
-async function usageFor(accountKey: string, feature: FreeFeature): Promise<number> {
+async function usageFor(
+  accountKey: string,
+  feature: FreeFeature,
+): Promise<number> {
   const [usage] = await db
     .select({ usageCount: aiUsageTable.usageCount })
     .from(aiUsageTable)
-    .where(and(eq(aiUsageTable.accountKey, accountKey), eq(aiUsageTable.feature, feature)))
+    .where(
+      and(
+        eq(aiUsageTable.accountKey, accountKey),
+        eq(aiUsageTable.feature, feature),
+      ),
+    )
     .limit(1);
   return Math.max(0, usage?.usageCount ?? 0);
 }
 
 export async function getEntitlementStatus(accountKey: string) {
-  const subscription = await activeSubscription(accountKey);
-  const [chatRaw, plantRaw] = await Promise.all([
-    usageFor(accountKey, "chat"),
-    usageFor(accountKey, "plantAnalysis"),
+  const [subscription, ...counts] = await Promise.all([
+    activeSubscription(accountKey),
+    ...Object.keys(FREE_LIMITS).map((feature) =>
+      usageFor(accountKey, feature as FreeFeature),
+    ),
   ]);
-  const chatUsed = Math.min(chatRaw, FREE_LIMITS.chat);
-  const plantUsed = Math.min(plantRaw, FREE_LIMITS.plantAnalysis);
-  const isActive = Boolean(subscription);
+  const usage = Object.fromEntries(
+    Object.entries(FREE_LIMITS).map(([feature, limit], index) => {
+      const used = Math.min(counts[index] ?? 0, limit);
+      return [feature, { used, limit, remaining: Math.max(0, limit - used) }];
+    }),
+  );
+  const active = Boolean(subscription);
   return {
     subscription: {
-      active: isActive,
+      active,
       planId: subscription?.planId ?? null,
       expiresAt: subscription?.expiresAt.toISOString() ?? null,
     },
-    usage: {
-      chat: { used: chatUsed, limit: FREE_LIMITS.chat, remaining: Math.max(0, FREE_LIMITS.chat - chatUsed) },
-      plantAnalysis: { used: plantUsed, limit: FREE_LIMITS.plantAnalysis, remaining: Math.max(0, FREE_LIMITS.plantAnalysis - plantUsed) },
-    },
-    paidFeatures: { landscapeAi: AI_BILLING_ENABLED ? isActive : true, irrigationAi: AI_BILLING_ENABLED ? isActive : true },
+    plans: SUBSCRIPTION_PLANS,
+    usage,
+    paidFeatures: { landscapeAi: active, irrigationAi: active },
   };
 }
 
-export async function hasActiveSubscription(accountKey: string): Promise<boolean> {
+export async function hasActiveSubscription(
+  accountKey: string,
+): Promise<boolean> {
   return Boolean(await activeSubscription(accountKey));
 }
 
-/** Reserves an allowance atomically before calling a paid AI provider. */
-export async function consumeFreeUse(accountKey: string, feature: FreeFeature): Promise<{ allowed: boolean; used: number; limit: number }> {
+/** Atomically reserves a server-side allowance. The counter is capped one over quota. */
+export async function consumeFreeUse(
+  accountKey: string,
+  feature: FreeFeature,
+): Promise<{ allowed: boolean; used: number; limit: number }> {
   const limit = FREE_LIMITS[feature];
   const [usage] = await db
     .insert(aiUsageTable)

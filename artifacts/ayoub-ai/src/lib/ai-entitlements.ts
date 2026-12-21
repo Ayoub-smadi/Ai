@@ -1,12 +1,20 @@
 export type FeatureUsage = { used: number; limit: number; remaining: number };
 export type AiEntitlementStatus = {
   subscription: { active: boolean; planId: string | null; expiresAt: string | null };
-  usage: { chat: FeatureUsage; plantAnalysis: FeatureUsage };
+  usage: {
+    chat: FeatureUsage;
+    feasibility: FeatureUsage;
+    irrigation: FeatureUsage;
+    landscape: FeatureUsage;
+    plantAnalysis: FeatureUsage;
+    plantTreatment: FeatureUsage;
+  };
   paidFeatures: { landscapeAi: boolean; irrigationAi: boolean };
 };
 
-export async function fetchAiEntitlements(accountId: string, signal?: AbortSignal): Promise<AiEntitlementStatus> {
-  const response = await fetch(`/api/ai-entitlements/status?accountId=${encodeURIComponent(accountId)}`, {
+export async function fetchAiEntitlements(identityId: string, signal?: AbortSignal, isGuest = false): Promise<AiEntitlementStatus> {
+  const identityParam = isGuest ? 'guestId' : 'accountId';
+  const response = await fetch(`/api/ai-entitlements/status?${identityParam}=${encodeURIComponent(identityId)}`, {
     credentials: "same-origin",
     cache: "no-store",
     headers: { Accept: "application/json" },

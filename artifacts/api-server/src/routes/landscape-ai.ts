@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
-import { accountKeyFrom, hasActiveSubscription } from "../lib/ai-entitlements";
+import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 import { filterUnauthorizedDestructiveOperations } from "../lib/landscape-ai-policy";
 
 const pointSchema = z.object({
@@ -80,7 +80,8 @@ const availablePlantSchema = z.object({
 
 const recordSchema = z.record(z.string(), z.unknown());
 const requestSchema = z.object({
-  accountId: z.string().max(128),
+  accountId: z.string().max(128).optional(),
+  guestId: z.string().max(128).optional(),
   message: z.string().min(1).max(4000),
   history: z.array(z.object({
     role: z.enum(["user", "assistant"]),
@@ -164,14 +165,17 @@ router.post("/landscape-ai/generate", async (req, res): Promise<void> => {
     res.status(400).json({ error: "INVALID_REQUEST" });
     return;
   }
-  const accountKey = accountKeyFrom(parsed.data.accountId);
+  const accountKey = accountKeyFrom(parsed.data.guestId) ?? accountKeyFrom(parsed.data.accountId);
   if (!accountKey) {
     res.status(401).json({ error: "ACCOUNT_REQUIRED" });
     return;
   }
   if (!(await hasActiveSubscription(accountKey))) {
-    res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "landscape" });
-    return;
+    const usage = await consumeFreeUse(accountKey, "landscape");
+    if (!usage.allowed) {
+      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "landscape", used: usage.used, limit: usage.limit });
+      return;
+    }
   }
   const { message, history = [], plan } = parsed.data;
 

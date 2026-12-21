@@ -12,6 +12,7 @@ import type {
 } from './landscape-plan';
 import { readUserData, saveUserData } from '@/lib/user-account';
 import { getCurrentAccount } from '@/lib/user-account';
+import { getGuestId } from '@/lib/guest-identity';
 import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
 import SubscriptionPaywall from '@/components/subscription-paywall';
 
@@ -112,6 +113,7 @@ function getLandscapePlanSignature(quote: LandscapeQuote): string {
 
 export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange, onTextNotesChange, onCustomStampsChange, availablePlants = [], onAddPlant }: Props) {
   const account = getCurrentAccount();
+  const guestId = getGuestId();
   const [configured, setConfigured] = useState(false);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState(false);
@@ -133,7 +135,7 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
         if (!response.ok) throw new Error('AI_STATUS_UNAVAILABLE');
         return response.json() as Promise<{ configured?: boolean }>;
       }),
-      account ? fetchAiEntitlements(account.id, controller.signal) : Promise.reject(new Error('ACCOUNT_REQUIRED')),
+      fetchAiEntitlements(account?.id || guestId, controller.signal, !account),
     ])
       .then(([aiStatus, aiEntitlement]) => {
         setConfigured(aiStatus.configured === true);
@@ -147,7 +149,7 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
       })
       .finally(() => setStatusLoading(false));
     return () => controller.abort();
-  }, [account?.id]);
+  }, [account?.id, guestId]);
 
   useEffect(() => {
     const list = messageListRef.current;
@@ -302,8 +304,7 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
     event.preventDefault();
     const message = draft.trim();
     if (!configured || !message || busy || pendingOperations !== null) return;
-    if (!account) { setRequestError('سجّل الدخول برقم الهاتف قبل استخدام AI.'); return; }
-    if (entitlement && !entitlement.subscription.active) { setPaywallOpen(true); return; }
+    if (entitlement?.usage.landscape.remaining === 0 && !entitlement.subscription.active) { setPaywallOpen(true); return; }
     setDraft('');
     setRequestError('');
     setMessages((current) => [...current, { role: 'user', content: message }]);
@@ -313,7 +314,7 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          accountId: account.id,
+          ...(account ? { accountId: account.id } : { guestId }),
           message,
           history: messages.slice(-8).map((entry) => ({ ...entry, content: entry.content.slice(0, 1200) })),
           plan: {
@@ -339,7 +340,7 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
       if (response.status === 402) {
         setMessages((current) => current.slice(0, -1));
         setPaywallOpen(true);
-        void fetchAiEntitlements(account.id).then(setEntitlement).catch(() => undefined);
+        void fetchAiEntitlements(account?.id || guestId, undefined, !account).then(setEntitlement).catch(() => undefined);
         return;
       }
       if (!response.ok) {

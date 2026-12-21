@@ -1,8 +1,10 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ArrowLeft, Check, Droplets, Leaf, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { getCurrentAccount } from '@/lib/user-account';
+import { getGuestId } from '@/lib/guest-identity';
+import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
+import SubscriptionPaywall from '@/components/subscription-paywall';
 import { getActiveIrrigationPlan, scheduleFirstWaterAt, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
-import { useLocation } from 'wouter';
 import './irrigation-plan-page.css';
 
 const MAX_IMAGE_RAW_BYTES = 15 * 1024 * 1024;
@@ -113,7 +115,10 @@ function errorText(code: string) {
 }
 export default function IrrigationPlanPage() {
   const account = getCurrentAccount();
-  const [, setLocation] = useLocation();
+  const guestId = getGuestId();
+  const [entitlement, setEntitlement] = useState<AiEntitlementStatus | null>(null);
+  const [paywallOpen, setPaywallOpen] = useState(false);
+  useEffect(() => { const controller = new AbortController(); fetchAiEntitlements(account?.id || guestId, controller.signal, !account).then(setEntitlement).catch(() => undefined); return () => controller.abort(); }, [account?.id, guestId]);
   const [plantName, setPlantName] = useState(() => new URLSearchParams(window.location.search).get('plantName') || '');
   const [country, setCountry] = useState('');
   const [region, setRegion] = useState('');
@@ -154,7 +159,6 @@ export default function IrrigationPlanPage() {
     if (!stage.trim()) { setError('اكتب مرحلة نمو النبات قبل إضافته.'); return; }
     if (!soilImage) { setError('ارفع صورة التربة لهذا النبات أولًا.'); return; }
     if (drafts.length >= MAX_PLANTS_PER_PLAN) { setError(`الحد الأقصى ${MAX_PLANTS_PER_PLAN} نباتات في الخطة الواحدة.`); return; }
-    if (!account) { setLocation('/sign-in?next=/irrigation-plan'); return; }
     const item: DraftPlant = {
       id: makeId(), plantName: plantName.trim(), country: country.trim(), region: region.trim(), stage: stage.trim(),
       soilImageDataUrl: soilImage, ...(plantImage ? { plantImageDataUrl: plantImage } : {}),
@@ -171,7 +175,6 @@ export default function IrrigationPlanPage() {
     setResult(null); setError(''); setActivationMessage('');
   };
   const analyze = async () => {
-    if (!account) { setLocation('/sign-in?next=/irrigation-plan'); return; }
     if (!drafts.length) { setError('أضف نباتًا واحدًا على الأقل قبل التحليل.'); return; }
     setError(''); setResult(null); setActivationMessage(''); setBusy(true);
     try {
@@ -179,7 +182,7 @@ export default function IrrigationPlanPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          accountId: account.id,
+          ...(account ? { accountId: account.id } : { guestId }),
           context: 'irrigation-plan',
           message: `حلل خطة الري الموثقة لعدد ${drafts.length} نباتات حسب الدولة والمنطقة ومرحلة النمو المدخلة. أعد نتيجة مستقلة لكل معرّف مرفق.`,
           irrigationPlants: drafts.map(({ id, plantName: name, country: countryName, region: area, stage: growthStage, soilImageDataUrl, plantImageDataUrl }) => ({
@@ -189,7 +192,9 @@ export default function IrrigationPlanPage() {
         }),
       });
       const payload = await response.json().catch(() => null) as { error?: string; result?: unknown } | null;
+      if (response.status === 402) { setPaywallOpen(true); void fetchAiEntitlements(account?.id || guestId, undefined, !account).then(setEntitlement).catch(() => undefined); return; }
       if (!response.ok) throw new Error(payload?.error || 'AI_UNAVAILABLE');
+      void fetchAiEntitlements(account?.id || guestId, undefined, !account).then(setEntitlement).catch(() => undefined);
       if (!validBatchResult(payload?.result, drafts.map((item) => item.id))) throw new Error('INVALID_AI_RESPONSE');
       setResult(payload.result);
     } catch (reason) {
@@ -198,7 +203,7 @@ export default function IrrigationPlanPage() {
     } finally { setBusy(false); }
   };
   const activatePlan = async () => {
-    if (!account || !result || drafts.length !== result.plants.length) return;
+    if (!result || drafts.length !== result.plants.length) return;
     const firstWaterAt = scheduleFirstWaterAt(startDate, reminderTime);
     if (!firstWaterAt || new Date(firstWaterAt).getTime() <= Date.now()) {
       setError('اختار تاريخ ووقت أول سقاية بالمستقبل، وتأكد أن الوقت لم يمر اليوم.');
@@ -316,5 +321,6 @@ export default function IrrigationPlanPage() {
       {activationMessage && <div className="irrigation-notice" role="status">{activationMessage} {activePlan && <a href="/account">افتح ملفك الشخصي <ArrowLeft size={13}/></a>}</div>}
       {error && <div className="irrigation-error" role="alert">{error}</div>}
     </section>}
+  <SubscriptionPaywall open={paywallOpen} onClose={() => setPaywallOpen(false)} feature="irrigation" />
   </main>;
 }

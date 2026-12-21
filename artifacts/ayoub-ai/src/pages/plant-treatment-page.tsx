@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Camera, ImagePlus, LoaderCircle, RotateCcw, Sprout, X } from 'lucide-react';
-import { useLocation } from 'wouter';
 import { getCurrentAccount } from '@/lib/user-account';
+import { getGuestId } from '@/lib/guest-identity';
 import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
 import SubscriptionPaywall from '@/components/subscription-paywall';
 
 export default function PlantTreatmentPage({ lang = 'ar' }: { lang?: 'ar' | 'en' }) {
   const isArabic = lang === 'ar';
   const account = getCurrentAccount();
-  const [, setLocation] = useLocation();
+  const guestId = getGuestId();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -21,11 +21,10 @@ export default function PlantTreatmentPage({ lang = 'ar' }: { lang?: 'ar' | 'en'
   const [paywallOpen, setPaywallOpen] = useState(false);
 
   useEffect(() => {
-    if (!account) return;
     const controller = new AbortController();
-    fetchAiEntitlements(account.id, controller.signal).then(setEntitlement).catch(() => undefined);
+    fetchAiEntitlements(account?.id || guestId, controller.signal, !account).then(setEntitlement).catch(() => undefined);
     return () => controller.abort();
-  }, [account?.id]);
+  }, [account?.id, guestId]);
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -114,7 +113,7 @@ export default function PlantTreatmentPage({ lang = 'ar' }: { lang?: 'ar' | 'en'
         <input ref={fileRef} className="plant-treatment-file-input" type="file" accept="image/*" capture="environment" onChange={choosePhoto} aria-label={isArabic ? 'اختر صورة للنبتة' : 'Choose a plant photo'} />
       </div>
 
-      {photo && <div className="plant-treatment-ai-actions"><button type="button" className="btn plant-treatment-primary" disabled={analyzing} onClick={async () => { if (!account) { setLocation('/sign-in?next=/plant-treatment'); return; } setAnalyzing(true); setCameraError(''); try { const response = await fetch('/api/plant-advisor/analyze-plant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId: account.id, plantName: 'نبات غير محدد', ageYears: 1, currentLiters: 10, imageDataUrl: photo }) }); const data = await response.json() as { summaryAr?: string; nutrientDeficiencyAr?: string; treatmentAdviceAr?: string; observationsAr?: string[]; stressLevel?: string; wateringAdviceAr?: string; caveatAr?: string; error?: string }; if (response.status === 402) { setPaywallOpen(true); void fetchAiEntitlements(account.id).then(setEntitlement).catch(() => undefined); return; } if (!response.ok || !data.summaryAr) throw new Error(data.error || 'AI_REQUEST_FAILED'); setAnalysis({ summaryAr: data.summaryAr, nutrientDeficiencyAr: data.nutrientDeficiencyAr || 'لا يظهر نقص عنصر محدد بوضوح من العلامات المرئية.', treatmentAdviceAr: data.treatmentAdviceAr || 'ابدأ بالعناية المتوازنة وتحقق من رطوبة التربة قبل إضافة السماد.', observationsAr: data.observationsAr || [], stressLevel: data.stressLevel || 'غير واضح', wateringAdviceAr: data.wateringAdviceAr || '', caveatAr: data.caveatAr || '' }); void fetchAiEntitlements(account.id).then(setEntitlement).catch(() => undefined); } catch (error) { setCameraError(error instanceof Error && error.message === 'AI_NOT_CONFIGURED' ? 'تحليل AI غير مفعّل على الخادم بعد.' : 'تعذر تحليل الصورة الآن. جرّب صورة أوضح.'); } finally { setAnalyzing(false); } }}>{analyzing ? <LoaderCircle size={15} className="animate-spin" /> : <Sprout size={15} />}{analyzing ? 'جارٍ التحليل…' : 'حلّل النبتة بالـAI'}</button></div>}
+      {photo && <div className="plant-treatment-ai-actions"><button type="button" className="btn plant-treatment-primary" disabled={analyzing} onClick={async () => { setAnalyzing(true); setCameraError(''); try { const response = await fetch('/api/plant-advisor/analyze-plant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(account ? { accountId: account.id } : { guestId }), plantName: 'نبات غير محدد', ageYears: 1, currentLiters: 10, imageDataUrl: photo }) }); const data = await response.json() as { summaryAr?: string; nutrientDeficiencyAr?: string; treatmentAdviceAr?: string; observationsAr?: string[]; stressLevel?: string; wateringAdviceAr?: string; caveatAr?: string; error?: string }; if (response.status === 402) { setPaywallOpen(true); void fetchAiEntitlements(account?.id || guestId, undefined, !account).then(setEntitlement).catch(() => undefined); return; } if (!response.ok || !data.summaryAr) throw new Error(data.error || 'AI_REQUEST_FAILED'); setAnalysis({ summaryAr: data.summaryAr, nutrientDeficiencyAr: data.nutrientDeficiencyAr || 'لا يظهر نقص عنصر محدد بوضوح من العلامات المرئية.', treatmentAdviceAr: data.treatmentAdviceAr || 'ابدأ بالعناية المتوازنة وتحقق من رطوبة التربة قبل إضافة السماد.', observationsAr: data.observationsAr || [], stressLevel: data.stressLevel || 'غير واضح', wateringAdviceAr: data.wateringAdviceAr || '', caveatAr: data.caveatAr || '' }); void fetchAiEntitlements(account?.id || guestId, undefined, !account).then(setEntitlement).catch(() => undefined); } catch (error) { setCameraError(error instanceof Error && error.message === 'AI_NOT_CONFIGURED' ? 'تحليل AI غير مفعّل على الخادم بعد.' : 'تعذر تحليل الصورة الآن. جرّب صورة أوضح.'); } finally { setAnalyzing(false); } }}>{analyzing ? <LoaderCircle size={15} className="animate-spin" /> : <Sprout size={15} />}{analyzing ? 'جارٍ التحليل…' : 'حلّل النبتة بالـAI'}</button></div>}
       {analysis && <section className="plant-treatment-result" aria-live="polite"><strong>نتيجة التحليل الزراعي: {analysis.stressLevel}</strong><p>{analysis.summaryAr}</p><p><b>نقص العناصر المحتمل:</b> {analysis.nutrientDeficiencyAr}</p>{analysis.observationsAr.length > 0 && <ul>{analysis.observationsAr.map((observation) => <li key={observation}>{observation}</li>)}</ul>}<p><b>العلاج:</b> {analysis.treatmentAdviceAr}</p><p><b>إرشاد الري:</b> {analysis.wateringAdviceAr}</p><small>{analysis.caveatAr}</small></section>}
       {photo && <button type="button" className="plant-treatment-retake" onClick={() => { setPhoto(null); setAnalysis(null); }}><RotateCcw size={14} />{isArabic ? 'إزالة الصورة والبدء من جديد' : 'Remove photo and start again'}</button>}
       <p className="plant-treatment-privacy">{isArabic ? 'ترسل الصورة إلى خادم التحليل الزراعي فقط عند الضغط على زر التحليل، ولا يظهر تشخيص قطعي من صورة واحدة.' : 'The image is sent to the agricultural analysis server only after you press analyze. One image cannot provide a definitive diagnosis.'}</p>

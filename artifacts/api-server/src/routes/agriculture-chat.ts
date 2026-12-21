@@ -3,7 +3,7 @@ import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
 import { eq } from "drizzle-orm";
 import { clientStorageTable, db } from "@workspace/db";
-import { AI_BILLING_ENABLED, accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
+import { accountKeyFrom, consumeFreeUse, hasActiveSubscription, type FreeFeature } from "../lib/ai-entitlements";
 
 const router: IRouter = Router();
 const requestSchema = z.object({
@@ -14,6 +14,7 @@ const requestSchema = z.object({
   })).max(8).optional(),
   context: z.enum(["chat", "plant-treatment", "plants", "landscape-editor", "irrigation-plan"]).optional(),
   accountId: z.string().max(128).optional(),
+  guestId: z.string().max(128).optional(),
   soilImageDataUrl: z.string().min(100).max(5_000_000)
     .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
   plantImageDataUrl: z.string().min(100).max(5_000_000)
@@ -129,7 +130,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     res.status(400).json({ error: "INVALID_REQUEST" });
     return;
   }
-  const { message, history = [], context = "chat", accountId, irrigationPlants } = parsed.data;
+  const { message, history = [], context = "chat", accountId, guestId, irrigationPlants } = parsed.data;
   if (context === "irrigation-plan" && !irrigationPlants) {
     res.status(400).json({ error: "IRRIGATION_PLANTS_REQUIRED" });
     return;
@@ -145,21 +146,19 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     return;
   }
 
-  const accountKey = accountKeyFrom(accountId);
+  const accountKey = accountKeyFrom(guestId) ?? accountKeyFrom(accountId);
   if (!accountKey) {
     res.status(401).json({ error: "ACCOUNT_REQUIRED" });
     return;
   }
   const subscriptionActive = await hasActiveSubscription(accountKey);
-  if (AI_BILLING_ENABLED && (context === "landscape-editor" || context === "irrigation-plan")) {
-    if (!subscriptionActive) {
-      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: context === "landscape-editor" ? "landscape" : "irrigation" });
-      return;
-    }
-  } else if (AI_BILLING_ENABLED && !subscriptionActive) {
-    const usage = await consumeFreeUse(accountKey, "chat");
+  if (!subscriptionActive) {
+    const feature: FreeFeature = context === "irrigation-plan" ? "irrigation"
+      : context === "landscape-editor" ? "landscape"
+      : context === "plant-treatment" ? "plantTreatment" : "chat";
+    const usage = await consumeFreeUse(accountKey, feature);
     if (!usage.allowed) {
-      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "chat", used: usage.used, limit: usage.limit });
+      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature, used: usage.used, limit: usage.limit });
       return;
     }
   }

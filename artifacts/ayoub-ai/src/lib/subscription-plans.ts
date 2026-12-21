@@ -1,14 +1,14 @@
 export const subscriptionPlans = [
-  { id: 'monthly', price: '$3', term: 'شهريًا' },
-  { id: 'six-month', price: '$5', term: 'إجماليًا لمدة ستة أشهر' },
-  { id: 'annual', price: '$90', term: 'سنويًا' },
+  { id: 'starter', name: 'Starter', price: '$9.99', period: 'per month' },
+  { id: 'professional', name: 'Professional', price: '$24.99', period: 'per month' },
+  { id: 'business', name: 'Business', price: '$59.99', period: 'per month' },
 ] as const;
 
 export const subscriptionFeatures = [
-  'محادثات AI زراعية بعد أول ثلاثة أسئلة مجانية',
-  'تحليل النبات بعد تحليل مجاني واحد',
-  'تصميم Landscape بالـAI؛ التصميم اليدوي مجاني',
-  'مراجعة خطة الري بالـAI',
+  'محادثات AI زراعية بعد السؤالين المجانيين للضيف',
+  'دراسة جدوى وخطة ري مجانيتان مرة واحدة لكل منهما',
+  'تصميم Landscape ومعالجة نبات مجانيان مرة واحدة لكل منهما',
+  'لا يتفعّل الاشتراك إلا بعد تأكيد دفع موثوق من الخادم',
 ] as const;
 
-export const futurePaymentMethods = ['Visa', 'Mastercard', 'PayPal'] as const;
+export const futurePaymentMethods = ['PayPal', 'PayTabs'] as const;

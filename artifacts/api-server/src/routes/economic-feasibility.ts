@@ -1,9 +1,12 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
+import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 
 const router: IRouter = Router();
 const requestSchema = z.object({
+  accountId: z.string().max(128).optional(),
+  guestId: z.string().max(128).optional(),
   projectType: z.string().trim().min(2).max(180),
   country: z.string().trim().min(2).max(100),
   location: z.string().trim().min(2).max(180),
@@ -57,6 +60,15 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
   if (rateLimited(req.ip || req.socket.remoteAddress || "unknown")) { res.status(429).json({ error: "RATE_LIMITED" }); return; }
   const apiKey = process.env.OPENAI_API_KEY || process.env.PLANT_ADVISOR_API_KEY || process.env.LANDSCAPE_OPENAI_API_KEY;
   if (!apiKey) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
+  const accountKey = accountKeyFrom(parsed.data.accountId || parsed.data.guestId);
+  if (!accountKey) { res.status(400).json({ error: "ACCOUNT_REQUIRED" }); return; }
+  if (!(await hasActiveSubscription(accountKey))) {
+    const usage = await consumeFreeUse(accountKey, "feasibility");
+    if (!usage.allowed) {
+      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "feasibility", used: usage.used, limit: usage.limit });
+      return;
+    }
+  }
   const studyDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Amman" }).format(new Date());
   const prompt = [
     "أنت مستشار جدوى زراعية وخبير أسواق زراعية يعمل باللغة العربية. أنشئ دراسة شاملة وعملية للمشروع من السوق والإنتاج والمال والمخاطر.",
@@ -68,7 +80,7 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
     "لا تعتمد على حقل كمية محصول؛ قدّر الإنتاج على أساس نوع المشروع والمساحة والممارسات الزراعية المناسبة للدولة، وصرّح بالأرقام والافتراضات التي بُنيت عليها.",
     "أعد JSON فقط دون Markdown وبالمفاتيح التالية حرفيًا: executiveSummary, verdict, score, successProbability, market{country,asOf,demand,priceRange,channels,timing,competition,trend,strategy}, agronomy{suitability,productionEstimate,waterAdvice}, finance{estimatedCosts,estimatedRevenue,breakEven,assumptions}, risks, actions, disclaimer.",
     "اكتب بالعربية وباختصار مفيد، لكن اجعل الحقول السوقية والمالية محددة رقميًا لا عامة. أدرج أساس السعر وفترة التقدير ضمن priceRange أو assumptions، و3 إلى 5 نقاط عملية مرتبة. لا تطلب من المستخدم إجراء البحث بدلًا عنك. وضّح فقط حدود دقة أي رقم لا يستند إلى نشرة أسعار حية، من دون إسقاط قيمة الدراسة.",
-    `بيانات صاحب المشروع: ${JSON.stringify(parsed.data)}`,
+    `بيانات صاحب المشروع: ${JSON.stringify({ projectType: parsed.data.projectType, country: parsed.data.country, location: parsed.data.location, waterSource: parsed.data.waterSource, landArea: parsed.data.landArea, areaUnit: parsed.data.areaUnit, currency: parsed.data.currency, budget: parsed.data.budget, notes: parsed.data.notes })}`,
   ].join("\n");
   try {
     const directBaseUrl = process.env.OPENAI_DIRECT_BASE_URL || (apiKey.startsWith("sk-") ? "https://api.openai.com/v1" : undefined);
