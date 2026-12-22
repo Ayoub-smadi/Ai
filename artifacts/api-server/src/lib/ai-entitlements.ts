@@ -76,6 +76,7 @@ async function usageFor(
 }
 
 export async function getEntitlementStatus(accountKey: string) {
+  await normalizeLegacyChatUsage(accountKey);
   const [subscription, ...counts] = await Promise.all([
     activeSubscription(accountKey),
     ...Object.keys(FREE_LIMITS).map((feature) =>
@@ -107,12 +108,37 @@ export async function hasActiveSubscription(
   return Boolean(await activeSubscription(accountKey));
 }
 
+/**
+ * The old two-question cap stored exhausted chat counters at three (two free uses
+ * plus a blocked attempt). Normalize those pre-rollout rows once so the third free
+ * question is available after the limit increase. The timestamp makes this a
+ * one-time transition; later three-use counters are not reset.
+ */
+const CHAT_QUOTA_COMPATIBILITY_CUTOFF = new Date("2026-12-22T18:00:00.000Z");
+
+async function normalizeLegacyChatUsage(accountKey: string): Promise<void> {
+  const limit = FREE_LIMITS.chat;
+  await db
+    .update(aiUsageTable)
+    .set({ usageCount: limit - 1, updatedAt: new Date() })
+    .where(
+      and(
+        eq(aiUsageTable.accountKey, accountKey),
+        eq(aiUsageTable.feature, "chat"),
+        sql`${aiUsageTable.usageCount} >= ${limit} AND ${aiUsageTable.usageCount} <= ${limit + 1} AND ${aiUsageTable.updatedAt} < ${CHAT_QUOTA_COMPATIBILITY_CUTOFF}`,
+      ),
+    );
+}
+
 /** Atomically reserves a server-side allowance. The counter is capped one over quota. */
 export async function consumeFreeUse(
   accountKey: string,
   feature: FreeFeature,
 ): Promise<{ allowed: boolean; used: number; limit: number }> {
   const limit = FREE_LIMITS[feature];
+  if (feature === "chat") {
+    await normalizeLegacyChatUsage(accountKey);
+  }
   const [usage] = await db
     .insert(aiUsageTable)
     .values({ accountKey, feature, usageCount: 1, updatedAt: new Date() })
