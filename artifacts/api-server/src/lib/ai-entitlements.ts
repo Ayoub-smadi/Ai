@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { aiUsageTable, db, subscriptionEntitlementsTable } from "@workspace/db";
 
 export const FREE_LIMITS = {
-  chat: 2,
+  chat: 3,
   feasibility: 1,
   irrigation: 1,
   landscape: 1,
