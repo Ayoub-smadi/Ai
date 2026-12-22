@@ -1,4 +1,3 @@
-import OpenAI from "openai";
 import { and, eq } from "drizzle-orm";
 import {
   agentsTable,
@@ -7,14 +6,9 @@ import {
   faqsTable,
   productsTable,
 } from "@workspace/db";
+import { createPlatformAiClient, platformAiModel } from "./platform-ai";
 
-const client = process.env.OPENAI_API_KEY
-  ? new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
-      timeout: 25_000,
-      maxRetries: 1,
-    })
-  : null;
+const client = createPlatformAiClient();
 
 const stopWords = new Set([
   "the", "a", "an", "is", "are", "do", "does", "you", "have", "for", "what",
@@ -259,8 +253,8 @@ export async function generateAgentTestReply(input: {
     .join("\n\n");
 
   const completion = await client.chat.completions.create({
-    model: process.env.OPENAI_MODEL || "gpt-6-luna",
-    max_completion_tokens: 8192,
+    model: platformAiModel(),
+    max_completion_tokens: 4096,
     messages: [
       {
         role: "system",

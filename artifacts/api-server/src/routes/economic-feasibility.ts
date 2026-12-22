@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
 import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
+import { createPlatformAiClient, isPlatformAiConfigured, platformAiMaxTokens, platformAiModel } from "../lib/platform-ai";
 
 const router: IRouter = Router();
 const requestSchema = z.object({
@@ -58,8 +58,7 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
   const parsed = requestSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "INVALID_REQUEST" }); return; }
   if (rateLimited(req.ip || req.socket.remoteAddress || "unknown")) { res.status(429).json({ error: "RATE_LIMITED" }); return; }
-  const apiKey = process.env.OPENAI_API_KEY || process.env.PLANT_ADVISOR_API_KEY || process.env.LANDSCAPE_OPENAI_API_KEY;
-  if (!apiKey) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
+  if (!isPlatformAiConfigured()) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
   const accountKey = accountKeyFrom(parsed.data.accountId || parsed.data.guestId);
   if (!accountKey) { res.status(400).json({ error: "ACCOUNT_REQUIRED" }); return; }
   if (!(await hasActiveSubscription(accountKey))) {
@@ -83,9 +82,9 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
     `بيانات صاحب المشروع: ${JSON.stringify({ projectType: parsed.data.projectType, country: parsed.data.country, location: parsed.data.location, waterSource: parsed.data.waterSource, landArea: parsed.data.landArea, areaUnit: parsed.data.areaUnit, currency: parsed.data.currency, budget: parsed.data.budget, notes: parsed.data.notes })}`,
   ].join("\n");
   try {
-    const directBaseUrl = process.env.OPENAI_DIRECT_BASE_URL || (apiKey.startsWith("sk-") ? "https://api.openai.com/v1" : undefined);
-    const client = new OpenAI({ apiKey, timeout: 45_000, maxRetries: 1, ...(directBaseUrl ? { baseURL: directBaseUrl } : {}) });
-    const completion = await client.chat.completions.create({ model: process.env.OPENAI_MODEL || "gpt-6-luna", max_completion_tokens: 4096, messages: [{ role: "system", content: prompt }, { role: "user", content: "حلّل مشروعي الآن وأعد الدراسة الشاملة." }] });
+    const client = createPlatformAiClient();
+    if (!client) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
+    const completion = await client.chat.completions.create({ model: platformAiModel(), max_completion_tokens: platformAiMaxTokens(), messages: [{ role: "system", content: prompt }, { role: "user", content: "حلّل مشروعي الآن وأعد الدراسة الشاملة." }] });
     const content = completion.choices?.[0]?.message?.content?.trim();
     if (!content) {
       const providerError = "error" in completion ? String((completion as { error?: unknown }).error).slice(0, 240) : "empty response";

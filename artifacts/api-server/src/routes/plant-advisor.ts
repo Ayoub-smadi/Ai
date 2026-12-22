@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
-import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
 import { AUTHORITATIVE_PLANTS } from "../data/plant-catalog";
 import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
+import { createPlatformAiClient, isPlatformAiConfigured, platformAiModel } from "../lib/platform-ai";
 
 const requestSchema = z.object({
   accountId: z.string().max(128).optional(),
@@ -86,8 +86,7 @@ function isRateLimited(ip: string): boolean {
 }
 
 router.post("/plant-advisor/analyze-soil", async (req, res): Promise<void> => {
-  const apiKey = process.env.PLANT_ADVISOR_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) {
+  if (!isPlatformAiConfigured()) {
     res.status(503).json({ error: "AI_NOT_CONFIGURED" });
     return;
   }
@@ -140,9 +139,10 @@ router.post("/plant-advisor/analyze-soil", async (req, res): Promise<void> => {
 
   activeAnalyses += 1;
   try {
-    const openai = new OpenAI({ apiKey, baseURL: process.env.PLANT_ADVISOR_BASE_URL || undefined, timeout: 45_000, maxRetries: 1 });
+    const openai = createPlatformAiClient({ baseUrlEnv: "PLANT_ADVISOR_BASE_URL", apiKeyEnv: "PLANT_ADVISOR_API_KEY" });
+    if (!openai) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
     const completion = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || process.env.PLANT_ADVISOR_MODEL || "gpt-6-luna",
+      model: platformAiModel({ modelEnv: "PLANT_ADVISOR_MODEL" }),
       max_completion_tokens: 1600,
       response_format: {
         type: "json_schema",
@@ -219,8 +219,7 @@ const plantHealthResponseSchema = z.object({
 }).strict();
 
 router.post("/plant-advisor/analyze-plant", async (req, res): Promise<void> => {
-  const apiKey = process.env.PLANT_ADVISOR_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
+  if (!isPlatformAiConfigured()) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   if (isRateLimited(ip) || activeAnalyses >= MAX_CONCURRENT_ANALYSES) { res.status(429).json({ error: "RATE_LIMITED" }); return; }
   const parsed = plantHealthRequestSchema.safeParse(req.body);
@@ -236,8 +235,10 @@ router.post("/plant-advisor/analyze-plant", async (req, res): Promise<void> => {
   }
   activeAnalyses += 1;
   try {
-    const completion = await new OpenAI({ apiKey, baseURL: process.env.PLANT_ADVISOR_BASE_URL || undefined, timeout: 45_000, maxRetries: 1 }).chat.completions.create({
-      model: process.env.OPENAI_MODEL || process.env.PLANT_ADVISOR_MODEL || "gpt-6-luna",
+    const openai = createPlatformAiClient({ baseUrlEnv: "PLANT_ADVISOR_BASE_URL", apiKeyEnv: "PLANT_ADVISOR_API_KEY" });
+    if (!openai) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
+    const completion = await openai.chat.completions.create({
+      model: platformAiModel({ modelEnv: "PLANT_ADVISOR_MODEL" }),
       max_completion_tokens: 1200,
       response_format: { type: "json_schema", json_schema: { name: "plant_health_water_advice", strict: true, schema: {
         type: "object", additionalProperties: false,

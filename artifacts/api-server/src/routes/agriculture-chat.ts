@@ -1,9 +1,9 @@
 import { Router, type IRouter } from "express";
-import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
 import { eq } from "drizzle-orm";
 import { clientStorageTable, db } from "@workspace/db";
 import { accountKeyFrom, consumeFreeUse, hasActiveSubscription, type FreeFeature } from "../lib/ai-entitlements";
+import { createPlatformAiClient, isPlatformAiConfigured, platformAiMaxTokens, platformAiModel } from "../lib/platform-ai";
 
 const router: IRouter = Router();
 const requestSchema = z.object({
@@ -140,8 +140,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     res.status(429).json({ error: "RATE_LIMITED" });
     return;
   }
-  const apiKey = process.env.OPENAI_API_KEY || process.env.PLANT_ADVISOR_API_KEY || process.env.LANDSCAPE_OPENAI_API_KEY;
-  if (!apiKey) {
+  if (!isPlatformAiConfigured()) {
     res.status(503).json({ error: "AI_NOT_CONFIGURED" });
     return;
   }
@@ -173,16 +172,11 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
       `المصادر المسموح بها حصريًا: ${JSON.stringify(irrigationSources)}`,
     ].join("\n");
     try {
-      const irrigationApiKey = process.env.PLANT_ADVISOR_API_KEY || apiKey;
-      const client = new OpenAI({
-        apiKey: irrigationApiKey,
-        ...(process.env.PLANT_ADVISOR_BASE_URL ? { baseURL: process.env.PLANT_ADVISOR_BASE_URL } : {}),
-        timeout: 45_000,
-        maxRetries: 1,
-      });
+      const client = createPlatformAiClient({ baseUrlEnv: "PLANT_ADVISOR_BASE_URL", apiKeyEnv: "PLANT_ADVISOR_API_KEY" });
+      if (!client) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
       const completion = await client.chat.completions.create({
-        model: process.env.PLANT_ADVISOR_MODEL || process.env.OPENAI_MODEL || "gpt-6-luna",
-        max_completion_tokens: 3200,
+        model: platformAiModel({ modelEnv: "PLANT_ADVISOR_MODEL" }),
+        max_completion_tokens: platformAiMaxTokens(),
         response_format: {
           type: "json_schema",
           json_schema: { name: "irrigation_plan", strict: true, schema: irrigationOutputJsonSchema },
@@ -259,9 +253,10 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
   ].join("\n");
 
   try {
-    const client = new OpenAI({ apiKey, timeout: 45_000, maxRetries: 1 });
+    const client = createPlatformAiClient();
+    if (!client) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
     const completion = await client.chat.completions.create({
-      model: process.env.OPENAI_MODEL || "gpt-6-luna",
+      model: platformAiModel(),
       max_completion_tokens: 1200,
       messages: [
         { role: "system", content: systemPrompt },

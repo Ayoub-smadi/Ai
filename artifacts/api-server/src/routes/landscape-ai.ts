@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
-import OpenAI from "openai";
 import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
 import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 import { filterUnauthorizedDestructiveOperations } from "../lib/landscape-ai-policy";
+import { createPlatformAiClient, isPlatformAiConfigured, platformAiModel } from "../lib/platform-ai";
 
 const pointSchema = z.object({
   x: z.number().min(0).max(100),
@@ -144,12 +144,11 @@ function pickRecordFields(record: Record<string, unknown>, fields: string[]): Re
 }
 
 router.get("/landscape-ai/status", (_req, res) => {
-  res.json(statusResponseSchema.parse({ configured: Boolean(process.env.OPENAI_API_KEY || process.env.LANDSCAPE_OPENAI_API_KEY) }));
+  res.json(statusResponseSchema.parse({ configured: isPlatformAiConfigured() }));
 });
 
 router.post("/landscape-ai/generate", async (req, res): Promise<void> => {
-  const apiKey = process.env.OPENAI_API_KEY || process.env.LANDSCAPE_OPENAI_API_KEY;
-  if (!apiKey) {
+  if (!isPlatformAiConfigured()) {
     res.status(503).json({ error: "AI_NOT_CONFIGURED" });
     return;
   }
@@ -234,9 +233,11 @@ When operations are present, describe them as a proposed change awaiting the use
   });
 
   try {
-    const openai = new OpenAI({ apiKey });
+    const openai = createPlatformAiClient({ apiKeyEnv: "LANDSCAPE_OPENAI_API_KEY" });
+    if (!openai) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
     const completion = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || process.env.LANDSCAPE_OPENAI_MODEL || "gpt-6-luna",
+      model: platformAiModel({ modelEnv: "LANDSCAPE_OPENAI_MODEL" }),
+      max_completion_tokens: 2200,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },
