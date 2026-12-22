@@ -7,7 +7,7 @@
     "dev": "export PORT=${WEB_PORT:-${PORT:-5173}} BASE_PATH=${BASE_PATH:-/} && vite --config vite.config.ts --host 0.0.0.0",
     "build": "vite build --config vite.config.ts",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
-    "test": "tsx --test src/lib/product-csv.test.ts src/data/managed-plants.test.ts src/lib/phone-validation.test.ts",
+    "test": "tsx --test src/lib/product-csv.test.ts src/data/managed-plants.test.ts src/lib/phone-validation.test.ts src/components/assistant-response.test.tsx",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
@@ -79,6 +79,7 @@
     "jspdf": "^4.2.1",
     "libphonenumber-js": "^1.13.18",
     "qrcode.react": "4.2.0",
+    "react-markdown": "^10.1.0",
     "read-excel-file": "^9.3.12",
     "three": "^0.187.0",
     "@supabase/supabase-js": "^2.57.0"
