@@ -115,6 +115,7 @@ const requestSchema = z.object({
 const responseSchema = z.object({
   reply: z.string().min(1).max(4000),
   operations: z.array(operationSchema).max(100),
+  imageUrl: z.string().max(2000).optional(),
 });
 const statusResponseSchema = z.object({ configured: z.boolean() });
 
@@ -141,6 +142,57 @@ function isRateLimited(ip: string): boolean {
   if (window.count >= MAX_REQUESTS_PER_WINDOW) return true;
   window.count += 1;
   return false;
+}
+
+async function generateLandscapeImage(message: string): Promise<string | undefined> {
+  const apiUrl = process.env.MANUS_API_URL;
+  const apiKey = process.env.MANUS_API_KEY;
+  if (!apiUrl || !apiKey) return undefined;
+
+  const prompt = `Create a photorealistic landscape architecture visualization based exactly on this user's request: "${message.slice(0, 4000)}".
+Show the requested plants and structures as real, recognizable objects in a believable outdoor garden. If the request mentions a lemon tree, show a clearly identifiable healthy lemon tree with green leaves and visible yellow lemons. Preserve requested counts, style, placement, paths, seating, lawn, lighting, colors, and climate cues. Do not add major elements that the user did not ask for. Use a realistic eye-level wide-angle view with natural daylight, accurate materials, practical proportions, and professional landscape photography quality. Do not render a map, blueprint, diagram, labels, text, watermark, or people unless the user explicitly requested them.`;
+
+  try {
+    const imageResponse = await fetch(`${apiUrl.replace(/\/$/, "")}/images.v1.ImageService/GenerateImage`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "connect-protocol-version": "1",
+      },
+      body: JSON.stringify({ model: "MODEL_GPT_IMAGE_2", prompt }),
+    });
+    if (!imageResponse.ok) return undefined;
+    const payload = await imageResponse.json() as { image?: { url?: string; b64Json?: string; mimeType?: string } };
+    const image = payload.image;
+    if (!image) return undefined;
+
+    let bytes: ArrayBuffer;
+    const mimeType = image.mimeType || "image/png";
+    if (image.b64Json) {
+      const binary = Buffer.from(image.b64Json, "base64");
+      bytes = binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength);
+    } else if (image.url) {
+      const downloaded = await fetch(image.url);
+      if (!downloaded.ok) return undefined;
+      bytes = await downloaded.arrayBuffer();
+    } else {
+      return undefined;
+    }
+
+    const key = `public/landscape-ai/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.png`;
+    const presign = await fetch(`${apiUrl.replace(/\/$/, "")}/v1/storage/presign/put?path=${encodeURIComponent(key)}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!presign.ok) return undefined;
+    const presignPayload = await presign.json() as { url?: string };
+    if (!presignPayload.url) return undefined;
+    const upload = await fetch(presignPayload.url, { method: "PUT", headers: { "Content-Type": mimeType }, body: bytes });
+    if (!upload.ok) return undefined;
+    return `/manus-storage/${key}`;
+  } catch {
+    return undefined;
+  }
 }
 
 async function isAdminRequest(req: Request): Promise<boolean> {
@@ -327,7 +379,8 @@ When operations are present, describe them as a proposed change awaiting the use
         ? "استبعدت أي عمليات حذف أو مسح لم تطلبها صراحة. راجع التغييرات المتبقية واختر فقط ما تريد تطبيقه."
         : "لم يتغير المخطط. لن أحذف أو أمسح أي عنصر إلا بطلب واضح ومحدد؛ اذكر العنصر الذي تريد حذفه، أو اطلب صراحة مسح المخطط بالكامل."
       : validated.data.reply;
-    res.json({ ...validated.data, reply, operations: authorizedOperations });
+    const imageUrl = await generateLandscapeImage(message);
+    res.json({ ...validated.data, reply, operations: authorizedOperations, ...(imageUrl ? { imageUrl } : {}) });
   } catch {
     // Deliberately avoid logging provider errors, request data, or credentials.
     res.status(502).json({ error: "AI_REQUEST_FAILED" });
