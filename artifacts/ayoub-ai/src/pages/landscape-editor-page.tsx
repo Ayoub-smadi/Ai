@@ -1,349 +1,207 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { ArrowRight, ImagePlus, Plus, Search, Sparkles, Trash2, TreePine } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { ArrowRight, BrainCircuit, FileImage, FileDown, LoaderCircle, MapPinned, Sparkles, Upload, X } from 'lucide-react';
 import { Link } from 'wouter';
-import { getManagedPlants, type ManagedPlant } from '@/data/managed-plants';
-import LandscapePlan, {
-  type LandscapeAiPlant,
-  type LandscapeDrawing,
-  type LandscapeGlobalShape,
-  type LandscapePoint,
-  type LandscapeQuote,
-  type LandscapeQuoteItem,
-} from '@/pages/landscape-plan';
-import { plantLandscapeIcon } from '@/data/plant-landscape-icons';
-import { userStorageKey } from '@/lib/user-account';
+import { getCurrentAccount } from '@/lib/user-account';
+import { getGuestId } from '@/lib/guest-identity';
 import './landscape-editor-unified.css';
 
-const STORAGE_KEY = 'qadri-site-plan-v1';
-const CUSTOM_TOOLS_STORAGE_KEY = 'qadri-landscape-custom-tools-v1';
-const CUSTOM_PLANTS_STORAGE_KEY = 'qadri-landscape-custom-plants-v1';
-const scopedKey = (key: string) => userStorageKey(key);
-type LegacyPlanItem = {
-  id?: string;
-  kind?: 'plant' | 'shape';
-  name?: string;
-  image?: string;
-  x?: number;
-  y?: number;
-  size?: number;
-  rotation?: number;
-  width?: number;
-  height?: number;
-  shapeType?: 'building' | 'paving' | 'lawn' | 'parking' | 'planter' | 'pool' | 'path';
+const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+const MAX_IMAGE_EDGE = 1800;
+
+type AiResult = {
+  reply?: string;
+  operations?: unknown[];
 };
 
-const emptyPlan = (): LandscapeQuote => ({
-  number: 'STUDIO',
-  items: [],
-  showScientificNames: true,
-  landscapeDefaultSize: 58,
-  landscapeDefaultShape: 'circle',
-  landscapeAnnotations: [],
-  landscapeDrawings: [],
-  landscapeShowGrid: true,
-});
-const pointFor = (index: number) => ({ x: 34 + (index % 4) * 11, y: 35 + (Math.floor(index / 4) % 4) * 11 });
-const readCustomPlants = (): ManagedPlant[] => {
-  if (typeof window === 'undefined') return [];
-  try {
-    const saved = JSON.parse(localStorage.getItem(scopedKey(CUSTOM_PLANTS_STORAGE_KEY)) || '[]');
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
-  }
-};
-
-function migrateLegacyPlan(value: unknown): LandscapeQuote {
-  if (!Array.isArray(value)) return emptyPlan();
-  const items: LandscapeQuoteItem[] = [];
-  const drawings: LandscapeDrawing[] = [];
-  const shapeMap: Record<NonNullable<LegacyPlanItem['shapeType']>, Extract<LandscapeDrawing, { kind: 'rectangle' }>['tool']> = {
-    building: 'building', paving: 'paving', lawn: 'lawn', parking: 'parking', planter: 'planter', pool: 'water', path: 'path-area',
-  };
-  (value as LegacyPlanItem[]).forEach((legacy, index) => {
-    if (legacy.kind === 'plant') {
-      const point = pointFor(index);
-      items.push({
-        id: legacy.id || `legacy-plant-${index}`,
-        name: legacy.name || 'نبات',
-        category: 'نباتات',
-        quantity: 1,
-        image: legacy.image,
-        landscapeIcon: legacy.image,
-        landscapeAdded: true,
-        landscapeX: legacy.x ?? point.x,
-        landscapeY: legacy.y ?? point.y,
-        landscapeSize: legacy.size ?? 58,
-        landscapeShape: 'circle',
-      });
-      return;
-    }
-    if (legacy.kind !== 'shape') return;
-    const shapeType = legacy.shapeType || 'paving';
-    const tool = shapeMap[shapeType];
-    const point = pointFor(index);
-    drawings.push({
-      id: legacy.id || `legacy-shape-${index}`,
-      kind: 'rectangle',
-      tool,
-      x: legacy.x ?? point.x,
-      y: legacy.y ?? point.y,
-      width: legacy.width ?? 12,
-      height: legacy.height ?? 12,
-      rotation: legacy.rotation ?? 0,
-    });
+function readImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const longestEdge = Math.max(image.naturalWidth, image.naturalHeight);
+      const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(1, longestEdge));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('تعذر تجهيز الصورة.'));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(objectUrl);
+      resolve(canvas.toDataURL('image/jpeg', 0.86));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('تعذر قراءة الصورة.'));
+    };
+    image.src = objectUrl;
   });
-  return { ...emptyPlan(), items, landscapeDrawings: drawings };
 }
 
-function readSavedPlan(): LandscapeQuote {
-  if (typeof window === 'undefined') return emptyPlan();
-  try {
-    const stored = localStorage.getItem(scopedKey(STORAGE_KEY));
-    const separateTools = localStorage.getItem(scopedKey(CUSTOM_TOOLS_STORAGE_KEY));
-    const savedTools = separateTools ? JSON.parse(separateTools) : null;
-    const tools = Array.isArray(savedTools) ? savedTools : undefined;
-    if (!stored) return { ...emptyPlan(), landscapeCustomTools: tools ?? [] };
-    const parsed: unknown = JSON.parse(stored);
-    if (Array.isArray(parsed)) return { ...migrateLegacyPlan(parsed), landscapeCustomTools: tools ?? [] };
-    if (!parsed || typeof parsed !== 'object') return { ...emptyPlan(), landscapeCustomTools: tools ?? [] };
-    const saved = parsed as Partial<LandscapeQuote>;
-    return {
-      ...emptyPlan(),
-      ...saved,
-      number: typeof saved.number === 'string' ? saved.number : 'STUDIO',
-      items: Array.isArray(saved.items) ? saved.items : [],
-      landscapeAnnotations: Array.isArray(saved.landscapeAnnotations) ? saved.landscapeAnnotations : [],
-      landscapeDrawings: Array.isArray(saved.landscapeDrawings) ? saved.landscapeDrawings : [],
-      landscapeCustomTools: tools ?? (Array.isArray(saved.landscapeCustomTools) ? saved.landscapeCustomTools : []),
-      landscapeCustomStamps: Array.isArray(saved.landscapeCustomStamps) ? saved.landscapeCustomStamps : [],
-      landscapeTextNotes: Array.isArray(saved.landscapeTextNotes) ? saved.landscapeTextNotes : [],
-      landscapeShowGrid: true,
-    };
-  } catch {
-    return emptyPlan();
+function errorMessage(value: unknown): string {
+  if (value && typeof value === 'object' && 'error' in value && typeof value.error === 'string') {
+    const code = value.error;
+    if (code === 'AI_NOT_CONFIGURED') return 'المساعد ينتظر تفعيل خدمة AI على خادم الموقع.';
+    if (code === 'ACCOUNT_REQUIRED') return 'تعذر إنشاء هوية جلسة التحليل. أعد تحميل الصفحة وحاول مرة أخرى.';
+    if (code === 'SUBSCRIPTION_REQUIRED') return 'انتهت المحاولات المجانية للمساعد. فعّل الاشتراك للمتابعة.';
+    if (code === 'RATE_LIMITED') return 'تم الوصول إلى حد الطلبات المؤقت. انتظر قليلًا ثم أعد المحاولة.';
+    if (code === 'INVALID_REQUEST') return 'أعد اختيار صورة واكتب طلبك بوضوح.';
   }
+  return 'تعذر تشغيل مساعد الاندسكيب الآن. حاول مرة أخرى.';
 }
 
 export default function LandscapeEditorPage() {
-  const [plan, setPlan] = useState<LandscapeQuote>(readSavedPlan);
-  const [saveError, setSaveError] = useState(false);
-  const [aiChatOpen, setAiChatOpen] = useState(false);
-  const [plants, setPlants] = useState<ManagedPlant[]>(() => [...getManagedPlants(), ...readCustomPlants()]);
-  const [search, setSearch] = useState('');
-  const [showCustomPlantForm, setShowCustomPlantForm] = useState(false);
-  const [customPlantName, setCustomPlantName] = useState('');
-  const [customPlantScientificName, setCustomPlantScientificName] = useState('');
-  const [customPlantImage, setCustomPlantImage] = useState('');
-  const [customPlantError, setCustomPlantError] = useState('');
-  const filteredPlants = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase('ar');
-    return plants.filter((plant) => `${plant.nameAr} ${plant.nameEn} ${plant.scientificName}`.toLocaleLowerCase('ar').includes(query));
-  }, [plants, search]);
+  const [imageDataUrl, setImageDataUrl] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [request, setRequest] = useState('');
+  const [assistantReply, setAssistantReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [aiReady, setAiReady] = useState<boolean | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pdfRef = useRef<HTMLDivElement>(null);
+  const account = getCurrentAccount();
+  const guestId = getGuestId();
 
   useEffect(() => {
-    try {
-      const customTools = plan.landscapeCustomTools ?? [];
-      localStorage.setItem(scopedKey(CUSTOM_TOOLS_STORAGE_KEY), JSON.stringify(customTools));
-      const { landscapeCustomTools: _storedSeparately, ...planWithoutCustomTools } = plan;
-      localStorage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(planWithoutCustomTools));
-      setSaveError(false);
-    } catch (error) {
-      console.error('Landscape auto-save failed:', error);
-      setSaveError(true);
-    }
-  }, [plan]);
+    const controller = new AbortController();
+    fetch('/api/landscape-ai/status', { signal: controller.signal })
+      .then((response) => response.ok ? response.json() as Promise<{ configured?: boolean }> : Promise.reject(new Error('status')))
+      .then((data) => setAiReady(data.configured === true))
+      .catch((statusError: unknown) => {
+        if (statusError instanceof DOMException && statusError.name === 'AbortError') return;
+        setAiReady(false);
+      });
+    return () => controller.abort();
+  }, []);
 
-  const addPlant = (plant: ManagedPlant) => {
-    const index = plan.items.length;
-    const point = pointFor(index);
-    const shape = plan.landscapeDefaultShape === 'auto' ? 'circle' : plan.landscapeDefaultShape ?? 'circle';
-    const item: LandscapeQuoteItem = {
-      id: `studio-${plant.id}-${Date.now()}`,
-      name: plant.nameAr || plant.nameEn,
-      category: plant.categoryAr || 'نباتات',
-      quantity: 1,
-      scientificName: plant.scientificName,
-      image: plant.image,
-      landscapeIcon: plantLandscapeIcon(plant),
-      landscapeAdded: true,
-      landscapeX: point.x,
-      landscapeY: point.y,
-      landscapeSize: plan.landscapeDefaultSize ?? 58,
-      landscapeShape: shape,
-    };
-    setPlan((current) => ({ ...current, items: [...current.items, item] }));
-  };
-
-  const handleCustomPlantImage = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleImage = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setCustomPlantImage(typeof reader.result === 'string' ? reader.result : '');
-    reader.readAsDataURL(file);
-  };
-
-  const saveCustomPlant = () => {
-    if (!customPlantName.trim() || !customPlantScientificName.trim() || !customPlantImage) {
-      setCustomPlantError('أدخل اسم النبتة والاسم العلمي واختر صورة الأيقونة.');
+    setError('');
+    if (!file.type.startsWith('image/')) {
+      setError('اختر ملف صورة للارض أو الحديقة.');
       return;
     }
-    const plant: ManagedPlant = {
-      id: `custom-${Date.now()}`,
-      nameAr: customPlantName.trim(),
-      nameEn: customPlantName.trim(),
-      scientificName: customPlantScientificName.trim(),
-      image: customPlantImage,
-      landscapeIcon: customPlantImage,
-      categoryId: 'custom',
-      categoryAr: 'نباتات مخصصة',
-      categoryEn: 'Custom plants',
-      descriptionAr: 'نبات مضاف من المستخدم.',
-      descriptionEn: 'User-added plant.',
-      source: 'plant',
-    };
-    const customPlants = [...readCustomPlants(), plant];
-    localStorage.setItem(scopedKey(CUSTOM_PLANTS_STORAGE_KEY), JSON.stringify(customPlants));
-    setPlants((current) => [...current, plant]);
-    setCustomPlantName('');
-    setCustomPlantScientificName('');
-    setCustomPlantImage('');
-    setCustomPlantError('');
-    setShowCustomPlantForm(false);
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError('حجم الصورة كبير. اختر صورة أصغر من 12 ميغابايت.');
+      return;
+    }
+    try {
+      setImageDataUrl(await readImage(file));
+      setFileName(file.name);
+      setAssistantReply('');
+    } catch (imageError) {
+      setError(imageError instanceof Error ? imageError.message : 'تعذر تجهيز الصورة.');
+    }
   };
 
-  const addAiPlant = (plantId: string, quantity: number, positions: LandscapePoint[], size?: number) => {
-    const plant = plants.find((candidate) => candidate.id === plantId);
-    if (!plant) return;
-    const name = plant.nameAr || plant.nameEn || 'نبات';
-    const safeQuantity = Math.max(1, Math.min(100, Math.round(quantity)));
-    const safePositions = positions.slice(0, safeQuantity);
-    if (!safePositions.length) return;
-    setPlan((current) => {
-      const existing = current.items.find((item) => item.name.split(' / ')[0].trim() === name.trim());
-      if (existing) {
-        return {
-          ...current,
-          items: current.items.map((item) => item.id === existing.id ? {
-            ...item,
-            quantity: safeQuantity,
-            landscapeAdded: true,
-            landscapeX: safePositions[0].x,
-            landscapeY: safePositions[0].y,
-            landscapeInstances: safePositions,
-            ...(size ? { landscapeSize: size } : {}),
-          } : item),
-        };
-      }
-      const shape = current.landscapeDefaultShape === 'auto' ? 'circle' : current.landscapeDefaultShape ?? 'circle';
-      const item: LandscapeQuoteItem = {
-        id: `studio-ai-${plant.id}-${Date.now()}`,
-        name,
-        category: plant.categoryAr || 'نباتات',
-        quantity: safeQuantity,
-        scientificName: plant.scientificName,
-        image: plant.image,
-        landscapeIcon: plantLandscapeIcon(plant),
-        landscapeAdded: true,
-        landscapeX: safePositions[0].x,
-        landscapeY: safePositions[0].y,
-        landscapeInstances: safePositions,
-        landscapeSize: size ?? current.landscapeDefaultSize ?? 58,
-        landscapeShape: shape,
-      };
-      return { ...current, items: [...current.items, item] };
-    });
+  const removeImage = () => {
+    setImageDataUrl('');
+    setFileName('');
+    setAssistantReply('');
+    setError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const aiAvailablePlants = useMemo<LandscapeAiPlant[]>(() => plants
-    .filter((plant) => plant.source === 'plant')
-    .map((plant) => ({
-      id: plant.id,
-      name: plant.nameAr || plant.nameEn || 'نبات',
-      category: plant.categoryAr || 'نباتات',
-      scientificName: plant.scientificName,
-      image: plant.image,
-      landscapeIcon: plantLandscapeIcon(plant),
-    })), [plants]);
+  const generatePlan = async () => {
+    const message = request.trim();
+    if (!imageDataUrl || !message || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/landscape-ai/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(account ? { accountId: account.id } : { guestId }),
+          message,
+          siteImage: imageDataUrl,
+          history: [],
+          plan: { items: [], availablePlants: [], drawings: [], textNotes: [] },
+        }),
+      });
+      const data = await response.json().catch(() => null) as AiResult | { error?: string } | null;
+      if (!response.ok) throw new Error(errorMessage(data));
+      const result = data as AiResult;
+      if (!result.reply?.trim()) throw new Error('وصل رد فارغ من المساعد.');
+      setAiReady(true);
+      setAssistantReply(result.reply.trim());
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'تعذر تشغيل مساعد الاندسكيب الآن.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const updateItem = (id: string, patch: Partial<LandscapeQuoteItem>) => {
-    setPlan((current) => ({ ...current, items: current.items.map((item) => item.id === id ? { ...item, ...patch } : item) }));
-  };
-  const updateGlobalSettings = (size: number, shape: LandscapeGlobalShape) => {
-    setPlan((current) => ({
-      ...current,
-      landscapeDefaultSize: size,
-      landscapeDefaultShape: shape,
-      items: current.items.map((item) => ({
-        ...item,
-        landscapeSize: size,
-        landscapeShape: shape,
-      })),
-    }));
-  };
-  const clearPlan = () => {
-    setPlan((current) => ({ ...current, items: [], landscapeDrawings: [], landscapeCoordinateMarkers: [], landscapeAnnotations: [], landscapeCustomStamps: [], landscapeTextNotes: [], landscapeShowGrid: true }));
+  const downloadPdf = async () => {
+    if (!pdfRef.current || !imageDataUrl || !assistantReply || pdfBusy) return;
+    setPdfBusy(true);
+    setError('');
+    try {
+      await document.fonts?.ready;
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+      const canvas = await html2canvas(pdfRef.current, { scale: 2, backgroundColor: '#fff', useCORS: true, logging: false });
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 10;
+      const width = pageWidth - margin * 2;
+      const height = Math.min(pageHeight - margin * 2, (canvas.height * width) / canvas.width);
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', margin, margin, width, height);
+      pdf.setProperties({ title: 'مخطط الاندسكيب الذكي', subject: 'تحليل صورة الارض والحديقة' });
+      pdf.save('مخطط-الاندسكيب-الذكي.pdf');
+    } catch {
+      setError('تعذر إنشاء ملف PDF. أعد المحاولة.');
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
-  return <main className="landscape-studio-page" dir="rtl">
-    <header className="landscape-studio-header">
-      <div>
-        <Link href="/" className="landscape-studio-back"><ArrowRight size={15} />العودة للموقع</Link>
-        <div className="eyebrow">QADRI AI / LANDSCAPE STUDIO</div>
-        <h1>مخطط Landscape</h1>
-        <p>ابدأ من لوحة بيضاء، وارسم حدود الأرض والعناصر بنفسك. تحفظ تغييراتك تلقائيًا.</p>
+  return <main className="landscape-ai-page" dir="rtl">
+    <header className="landscape-ai-header">
+      <div className="landscape-ai-header-copy">
+        <Link href="/" className="landscape-ai-back"><ArrowRight size={16} />العودة للموقع</Link>
+        <div className="landscape-ai-eyebrow">QADRI AI / LANDSCAPE</div>
+        <h1>مساعد الاندسكيب الذكي</h1>
+        <p>ارفع صورة المكان، اكتب طلبك كما تريده، واترك للمساعد قراءة المساحة واقتراح مخطط عملي لها.</p>
       </div>
-      <div className="landscape-studio-header-actions">
-        <button type="button" className="landscape-studio-ai-button" aria-expanded={aiChatOpen} onClick={() => setAiChatOpen((open) => !open)}><Sparkles size={14} />مساعد AI</button>
-        <button type="button" onClick={clearPlan}><Trash2 size={14} />مسح المخطط</button>
-      </div>
+      <div className={`landscape-ai-status ${aiReady ? 'is-ready' : ''}`}><span />{aiReady === null ? 'جارٍ التحقق من AI' : aiReady ? 'المساعد متصل' : 'المساعد بانتظار التفعيل'}</div>
     </header>
 
-    <div className="landscape-studio-layout">
-      <aside className="landscape-studio-library">
-        <div className="landscape-studio-library-head">
-          <span className="landscape-studio-library-icon"><TreePine size={19} /></span>
-          <div><span className="eyebrow">PLANT LIBRARY</span><h2>أيقونات النباتات</h2><small>اضغط إضافة ثم حرّك الأيقونة على اللوحة.</small></div>
-        </div>
-        <label className="landscape-studio-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث عن نبتة أو اسم علمي..." /></label>
-        <button type="button" className="landscape-custom-plant-toggle" onClick={() => { setShowCustomPlantForm((value) => !value); setCustomPlantError(''); }}><ImagePlus size={16} /> إضافة أيقونة نبات</button>
-        {showCustomPlantForm && <div className="landscape-custom-plant-form">
-          <label>اسم النبتة<input value={customPlantName} onChange={(event) => setCustomPlantName(event.target.value)} placeholder="مثال: ورد جوري" /></label>
-          <label>الاسم العلمي<input value={customPlantScientificName} onChange={(event) => setCustomPlantScientificName(event.target.value)} placeholder="مثال: Rosa damascena" /></label>
-          <label className="landscape-custom-plant-file">صورة الأيقونة<input type="file" accept="image/*" onChange={handleCustomPlantImage} /></label>
-          {customPlantImage && <img className="landscape-custom-plant-preview" src={customPlantImage} alt="معاينة الأيقونة" />}
-          {customPlantError && <p className="landscape-custom-plant-error">{customPlantError}</p>}
-          <div className="landscape-custom-plant-actions"><button type="button" onClick={saveCustomPlant}><Plus size={14} /> حفظ وإضافة</button><button type="button" className="secondary" onClick={() => setShowCustomPlantForm(false)}>إلغاء</button></div>
-        </div>}
-        <div className="landscape-studio-plant-list">
-          {filteredPlants.map((plant) => <button type="button" className="landscape-studio-plant" key={plant.id} onClick={() => addPlant(plant)}>
-            <span className="landscape-studio-plant-image"><img src={plantLandscapeIcon(plant)} alt="" /></span>
-            <span className="landscape-studio-plant-names"><strong>{plant.nameAr || plant.nameEn}</strong><small>{plant.nameEn || plant.scientificName}</small></span>
-            <span className="landscape-studio-add">+</span>
-          </button>)}
-          {!filteredPlants.length && <p className="landscape-studio-no-results">لا توجد نباتات مطابقة للبحث.</p>}
-        </div>
-      </aside>
+    <section className="landscape-ai-builder" aria-label="إنشاء مخطط لاندسكيب">
+      <button type="button" className={`landscape-ai-upload ${imageDataUrl ? 'has-image' : ''}`} onClick={() => fileInputRef.current?.click()} aria-label="رفع صورة الارض أو الحديقة">
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={(event) => void handleImage(event)} hidden />
+        {imageDataUrl ? <><img src={imageDataUrl} alt="صورة الارض أو الحديقة" /><span className="landscape-ai-upload-shade" /><span className="landscape-ai-upload-selected"><FileImage size={15} />{fileName || 'الصورة المختارة'}</span><span className="landscape-ai-upload-change"><Upload size={15} />تغيير الصورة</span></> : <span className="landscape-ai-upload-empty"><span className="landscape-ai-upload-icon"><Upload size={25} /></span><strong>اضغط لرفع صورة الارض أو الحديقة</strong><small>صورة واضحة للمساحة التي تريد تنسيقها</small></span>}
+      </button>
 
-      <div className="landscape-studio-workspace">
-        <LandscapePlan
-          quote={plan}
-          onItemChange={updateItem}
-          onGlobalSettingsChange={updateGlobalSettings}
-          onAnnotationsChange={(landscapeAnnotations) => setPlan((current) => ({ ...current, landscapeAnnotations }))}
-          onDrawingsChange={(landscapeDrawings: LandscapeDrawing[]) => setPlan((current) => ({ ...current, landscapeDrawings }))}
-          onCoordinateMarkersChange={(landscapeCoordinateMarkers) => setPlan((current) => ({ ...current, landscapeCoordinateMarkers }))}
-          onGridChange={(landscapeShowGrid) => setPlan((current) => ({ ...current, landscapeShowGrid }))}
-          onCustomToolsChange={(landscapeCustomTools) => setPlan((current) => ({ ...current, landscapeCustomTools }))}
-          onCustomStampsChange={(landscapeCustomStamps) => setPlan((current) => ({ ...current, landscapeCustomStamps }))}
-          onTextNotesChange={(landscapeTextNotes) => setPlan((current) => ({ ...current, landscapeTextNotes }))}
-          availablePlants={aiAvailablePlants}
-          onAiAddPlant={addAiPlant}
-          aiChatOpen={aiChatOpen}
-          onAiChatOpenChange={setAiChatOpen}
-          hideAiChatToggle
-        />
+      <section className="landscape-ai-brief" aria-label="طلب المستخدم للمساعد">
+        <div className="landscape-ai-brief-top"><span className="landscape-ai-avatar"><BrainCircuit size={21} /></span><div><span className="landscape-ai-eyebrow">SMART ASSISTANT</span><h2>ماذا تريد من الاندسكيب؟</h2></div><Sparkles size={19} className="landscape-ai-sparkle" /></div>
+        <p className="landscape-ai-brief-note">اكتب المطلوب بالضبط: التوزيع، النباتات، الجلسة، الممرات، الألوان أو أي تفصيل تريده في الصورة.</p>
+        <textarea value={request} onChange={(event) => setRequest(event.target.value)} maxLength={4000} rows={7} placeholder="مثال: أريد جلسة عائلية في الجهة اليمنى، عشبًا في المنتصف، وأشجارًا قليلة حول السور مع ممر واضح للمدخل…" />
+        <div className="landscape-ai-actions"><button type="button" className="landscape-ai-generate" onClick={() => void generatePlan()} disabled={!imageDataUrl || !request.trim() || busy}>{busy ? <LoaderCircle size={17} className="landscape-ai-spin" /> : <Sparkles size={17} />} {busy ? 'جارٍ تحليل الصورة…' : 'أنشئ المخطط بالذكاء الاصطناعي'}</button><span>{imageDataUrl ? 'الصورة جاهزة للتحليل' : 'ابدأ برفع صورة'}</span></div>
+        {error && <p className="landscape-ai-error" role="alert">{error}</p>}
+      </section>
+    </section>
+
+    <section className="landscape-ai-result" aria-label="مساحة عرض الاندسكيب">
+      <div className="landscape-ai-result-bar"><div><span className="landscape-ai-eyebrow">LANDSCAPE VIEW</span><strong>مساحة الاندسكيب</strong></div><button type="button" className="landscape-ai-pdf" onClick={() => void downloadPdf()} disabled={!imageDataUrl || !assistantReply || pdfBusy}>{pdfBusy ? <LoaderCircle size={15} className="landscape-ai-spin" /> : <FileDown size={15} />}{pdfBusy ? 'جارٍ تجهيز PDF' : 'تنزيل المخطط PDF'}</button></div>
+      <div className={`landscape-ai-canvas ${imageDataUrl ? 'has-image' : ''}`}>
+        {imageDataUrl ? <img src={imageDataUrl} alt="المكان المراد تنسيقه" /> : <div className="landscape-ai-canvas-empty"><MapPinned size={42} /><strong>ستظهر صورة الارض أو الحديقة هنا</strong><span>ارفع الصورة من البطاقة أعلاه لتصبح مساحة الاندسكيب جاهزة للتحليل.</span></div>}
+        {assistantReply && <div className="landscape-ai-answer"><span className="landscape-ai-answer-mark"><Sparkles size={14} /></span><p>{assistantReply}</p></div>}
       </div>
+    </section>
+
+    <div ref={pdfRef} className="landscape-ai-pdf-export" aria-hidden="true">
+      <img src={imageDataUrl || '/hero-slide-1.png'} alt="" />
+      <p>{request}</p>
+      <p>{assistantReply}</p>
     </div>
+
+    {imageDataUrl && <button type="button" className="landscape-ai-remove-image" onClick={removeImage} aria-label="حذف الصورة المختارة"><X size={15} /> حذف الصورة</button>}
   </main>;
 }
