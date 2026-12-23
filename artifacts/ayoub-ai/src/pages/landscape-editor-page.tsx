@@ -3,6 +3,7 @@ import { ArrowRight, BrainCircuit, FileImage, FileDown, LoaderCircle, MapPinned,
 import { Link } from 'wouter';
 import { getCurrentAccount } from '@/lib/user-account';
 import { getGuestId } from '@/lib/guest-identity';
+import { getCurrentAccessToken } from '@/lib/supabase';
 import './landscape-editor-unified.css';
 
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
@@ -114,9 +115,13 @@ export default function LandscapeEditorPage() {
     setBusy(true);
     setError('');
     try {
+      const accessToken = await getCurrentAccessToken();
       const response = await fetch('/api/landscape-ai/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: JSON.stringify({
           ...(account ? { accountId: account.id } : { guestId }),
           message,
