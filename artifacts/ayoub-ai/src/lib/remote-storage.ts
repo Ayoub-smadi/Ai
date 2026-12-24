@@ -19,6 +19,21 @@ let retryDelay = 500;
 const pendingWrites = new Map<string, string>();
 const pendingDeletes = new Set<string>();
 
+export function mergeRemoteEntries(
+  entries: Array<{ key: string; value: string }>,
+  localWrites: ReadonlyMap<string, string>,
+  localDeletes: ReadonlySet<string>,
+): Array<{ key: string; value: string }> {
+  return entries.filter((entry) => !localWrites.has(entry.key) && !localDeletes.has(entry.key));
+}
+
+function notifyStorageReady(): void {
+  window.setTimeout(() => {
+    window.dispatchEvent(new Event("storage"));
+    window.dispatchEvent(new Event("supabase-storage-recovered"));
+  }, 0);
+}
+
 function shouldPersist(key: string): boolean {
   return Boolean(key) && key.length <= 512 && !excludedKeyPatterns.some((pattern) => pattern.test(key));
 }
@@ -51,8 +66,11 @@ class MemoryStorage implements Storage {
       scheduleFlush();
     }
   }
-  seed(entries: Array<{ key: string; value: string }>): void {
-    for (const entry of entries) this.data.set(entry.key, entry.value);
+  seed(entries: Array<{ key: string; value: string }>, preservePendingChanges = false): void {
+    const safeEntries = preservePendingChanges
+      ? mergeRemoteEntries(entries, pendingWrites, pendingDeletes)
+      : entries;
+    for (const entry of safeEntries) this.data.set(entry.key, entry.value);
   }
 }
 
@@ -144,9 +162,9 @@ function scheduleRemoteRecovery(delay = 5_000): void {
 async function recoverRemoteStorage(): Promise<void> {
   try {
     const entries = await fetchRemoteEntries();
-    memoryStorage.seed(entries);
+    memoryStorage.seed(entries, true);
     retryDelay = 500;
-    window.dispatchEvent(new Event("supabase-storage-recovered"));
+    notifyStorageReady();
   } catch {
     retryDelay = Math.min(retryDelay * 2, 30_000);
     scheduleRemoteRecovery(retryDelay);
@@ -182,13 +200,16 @@ async function flushPendingWrites(keepalive = false): Promise<void> {
 export async function bootstrapRemoteStorage(): Promise<void> {
   if (typeof window === "undefined" || bootstrapped) return;
   let remoteEntries: Array<{ key: string; value: string }> = [];
+  let remoteLoaded = false;
   try {
     remoteEntries = await fetchRemoteEntries();
     memoryStorage.seed(remoteEntries);
+    remoteLoaded = true;
   } catch (error) {
     // A short outage must not make the UI unusable, but no browser copy is treated as durable data.
     window.dispatchEvent(new CustomEvent("supabase-storage-error", { detail: error }));
-    scheduleRemoteRecovery(1_000);
   }
   bootstrapped = true;
+  if (remoteLoaded) notifyStorageReady();
+  else scheduleRemoteRecovery(1_000);
 }
