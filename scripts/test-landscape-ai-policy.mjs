@@ -53,10 +53,19 @@ test('a yes to a specific deletion question does not authorize a full-layout cle
   assert.deepEqual(safe.map(({ type }) => type), ['remove_item']);
 });
 
-test('the system prompt constrains edits and the client waits for per-operation review', () => {
+test('the system prompt executes with practical assumptions and the client supports per-operation application', () => {
   assert.match(serverRoute, /The currentMessage is the only request that authorizes a new edit/);
   assert.match(serverRoute, /Never emit clear_layout unless the current request explicitly asks/);
   assert.match(serverRoute, /remove or replace that target/);
+  assert.match(serverRoute, /Never ask clarifying questions/);
+  assert.match(serverRoute, /smallest practical, visually coherent default/);
+  assert.doesNotMatch(serverRoute, /ask one concise, specific clarifying question/);
+  assert.match(serverRoute, /\/images\/edits/);
+  assert.match(serverRoute, /OPENAI_DIRECT_BASE_URL/);
+  assert.match(serverRoute, /storage\.from\("site-images"\)/);
+  assert.match(serverRoute, /PLANNING_ASSUMPTIONS/);
+  assert.match(serverRoute, /modelAskedAQuestion = \/\[\?؟\]\//);
+  assert.doesNotMatch(serverRoute, /اذكر العنصر الذي تريد حذفه/);
   assert.match(chatComponent, /filter\(\(operation, index\) => selectedOperationIndexes\.includes\(index\)\)/);
   assert.match(chatComponent, /getLandscapePlanSignature\(quote\)/);
   assert.match(chatComponent, /useState<number\[]>\(\[\]\)/);
