@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BrainCircuit, FileDown, LoaderCircle, MapPinned, Ruler, Sparkles, WandSparkles } from 'lucide-react';
+import { ArrowRight, BrainCircuit, FileDown, ImagePlus, LoaderCircle, MapPinned, Ruler, Sparkles, WandSparkles, X } from 'lucide-react';
 import { Link } from 'wouter';
 import { getCurrentAccount } from '@/lib/user-account';
 import { getGuestId } from '@/lib/guest-identity';
@@ -11,7 +11,60 @@ type AiOperation = {
   type: string;
   [key: string]: unknown;
 };
-type AiResult = { reply?: string; operations?: AiOperation[]; imageUrl?: string };
+type AiResult = { reply?: string; operations?: AiOperation[]; imageUrl?: string; imageGenerationFailed?: boolean };
+type ReferenceImage = { dataUrl: string; previewUrl: string; name: string };
+
+async function prepareReferenceImage(file: File): Promise<ReferenceImage> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('ارفع صورة بصيغة JPG أو PNG أو WebP.');
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    throw new Error('حجم الصورة أكبر من 20 ميغابايت. اختر صورة أصغر.');
+  }
+
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error('تعذر قراءة الصورة. جرّب ملف JPG أو PNG أو WebP آخر.');
+  }
+
+  try {
+    const maxSide = 1536;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('تعذر تجهيز الصورة.');
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.84));
+    if (!blob) throw new Error('تعذر ضغط الصورة.');
+
+    if (blob.size > 5_500_000) {
+      const smallerCanvas = document.createElement('canvas');
+      const smallerScale = Math.min(1, 1280 / Math.max(canvas.width, canvas.height));
+      smallerCanvas.width = Math.max(1, Math.round(canvas.width * smallerScale));
+      smallerCanvas.height = Math.max(1, Math.round(canvas.height * smallerScale));
+      const smallerContext = smallerCanvas.getContext('2d');
+      if (!smallerContext) throw new Error('تعذر تجهيز الصورة.');
+      smallerContext.drawImage(canvas, 0, 0, smallerCanvas.width, smallerCanvas.height);
+      blob = await new Promise<Blob | null>((resolve) => smallerCanvas.toBlob(resolve, 'image/jpeg', 0.76));
+      if (!blob) throw new Error('تعذر ضغط الصورة.');
+    }
+    if (blob.size > 6_500_000) throw new Error('الصورة ما زالت كبيرة بعد الضغط. اختر صورة أصغر.');
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('تعذر قراءة الصورة.'));
+      reader.onerror = () => reject(new Error('تعذر قراءة الصورة.'));
+      reader.readAsDataURL(blob);
+    });
+    return { dataUrl, previewUrl: URL.createObjectURL(blob), name: file.name };
+  } finally {
+    bitmap.close();
+  }
+}
 
 function errorMessage(value: unknown): string {
   if (value && typeof value === 'object' && 'error' in value && typeof value.error === 'string') {
@@ -123,6 +176,10 @@ export default function LandscapeEditorPage() {
   const [assistantReply, setAssistantReply] = useState('');
   const [operations, setOperations] = useState<AiOperation[]>([]);
   const [imageUrl, setImageUrl] = useState('');
+  const [imageGenerationFailed, setImageGenerationFailed] = useState(false);
+  const [resultUsedReference, setResultUsedReference] = useState(false);
+  const [referenceImage, setReferenceImage] = useState<ReferenceImage | null>(null);
+  const [preparingImage, setPreparingImage] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [error, setError] = useState('');
@@ -143,22 +200,39 @@ export default function LandscapeEditorPage() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => () => {
+    if (referenceImage?.previewUrl) URL.revokeObjectURL(referenceImage.previewUrl);
+  }, [referenceImage]);
+
+  const handleReferenceImage = async (file?: File) => {
+    if (!file) return;
+    setPreparingImage(true);
+    setError('');
+    try {
+      setReferenceImage(await prepareReferenceImage(file));
+    } catch (imageError) {
+      setError(imageError instanceof Error ? imageError.message : 'تعذر تجهيز الصورة.');
+    } finally {
+      setPreparingImage(false);
+    }
+  };
+
   const generatePlan = async () => {
     const message = request.trim();
     if (!message || busy) return;
-    setBusy(true); setError(''); setAssistantReply(''); setOperations([]); setImageUrl('');
+    setBusy(true); setError(''); setAssistantReply(''); setOperations([]); setImageUrl(''); setImageGenerationFailed(false); setResultUsedReference(Boolean(referenceImage));
     try {
       const accessToken = await getCurrentAccessToken();
       const response = await fetch('/api/landscape-ai/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
-        body: JSON.stringify({ ...(account ? { accountId: account.id } : { guestId }), message, history: [], plan: { items: [], availablePlants: [], drawings: [], textNotes: [] } }),
+        body: JSON.stringify({ ...(account ? { accountId: account.id } : { guestId }), message, ...(referenceImage ? { siteImage: referenceImage.dataUrl } : {}), history: [], plan: { items: [], availablePlants: [], drawings: [], textNotes: [] } }),
       });
       const data = await response.json().catch(() => null) as AiResult | { error?: string } | null;
       if (!response.ok) throw new Error(errorMessage(data));
       const result = data as AiResult;
       if (!result.reply?.trim()) throw new Error('وصل رد فارغ من المساعد.');
-      setAiReady(true); setAssistantReply(result.reply.trim()); setOperations(Array.isArray(result.operations) ? result.operations : []); setImageUrl(result.imageUrl || '');
+      setAiReady(true); setAssistantReply(result.reply.trim()); setOperations(Array.isArray(result.operations) ? result.operations : []); setImageUrl(result.imageUrl || ''); setImageGenerationFailed(result.imageGenerationFailed === true);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'تعذر تشغيل مساعد الاندسكيب الآن.');
     } finally { setBusy(false); }
@@ -178,9 +252,12 @@ export default function LandscapeEditorPage() {
   };
 
   return <main className="landscape-ai-page" dir="rtl">
-    <header className="landscape-ai-header"><div className="landscape-ai-header-copy"><Link href="/" className="landscape-ai-back"><ArrowRight size={16} />العودة للموقع</Link><div className="landscape-ai-eyebrow">QADRI AI / LANDSCAPE</div><h1>حوّل فكرتك إلى لاندسكيب حقيقي</h1><p>اكتب طلبك، وسيحوّله AI إلى توزيع بصري للممرات والعشب والجلسات والنباتات والإضاءة يمكن مراجعته قبل التنفيذ.</p></div><div className={`landscape-ai-status ${aiReady ? 'is-ready' : ''}`}><span />{aiReady === null ? 'جارٍ التحقق من AI' : aiReady ? 'المساعد متصل' : 'المساعد بانتظار التفعيل'}</div></header>
-    <section className="landscape-ai-builder" aria-label="اكتب طلب تصميم الاندسكيب"><section className="landscape-ai-brief landscape-ai-brief-full" aria-label="طلب المستخدم للمساعد"><div className="landscape-ai-brief-top"><span className="landscape-ai-avatar"><BrainCircuit size={21} /></span><div><span className="landscape-ai-eyebrow">SMART LANDSCAPE ASSISTANT</span><h2>ما الذي تريد تنفيذه في الموقع؟</h2></div><Sparkles size={19} className="landscape-ai-sparkle" /></div><p className="landscape-ai-brief-note">اكتب طلبك بالتفصيل كما تريده. سيعتمد التصميم والصورة الواقعية على الكلام الموجود داخل هذا الصندوق فقط.</p><textarea value={request} onChange={(event) => setRequest(event.target.value)} maxLength={4000} rows={9} placeholder="مثال: أريد شجرة ليمون واحدة بجانب جلسة خشبية وممر حجري في حديقة صغيرة…" /><div className="landscape-ai-actions"><button type="button" className="landscape-ai-generate" onClick={() => void generatePlan()} disabled={!request.trim() || busy}>{busy ? <LoaderCircle size={17} className="landscape-ai-spin" /> : <WandSparkles size={17} />}{busy ? 'جارٍ توليد التصميم الواقعي…' : 'ولّد لي تصميمًا واقعيًا بالذكاء الاصطناعي'}</button><span>{aiReady ? 'ستظهر صورة واقعية مطابقة لطلبك مع مخطط التنفيذ' : 'يمكنك كتابة الطلب بعد تفعيل AI'}</span></div>{error && <p className="landscape-ai-error" role="alert">{error}</p>}</section></section>
-    <section className="landscape-ai-result" aria-label="التصميم الواقعي لمساعد الاندسكيب"><div className="landscape-ai-result-bar"><div><span className="landscape-ai-eyebrow">AI REALISTIC DESIGN</span><strong>التصميم الواقعي حسب طلبك</strong></div><button type="button" className="landscape-ai-pdf" onClick={() => void downloadPdf()} disabled={!assistantReply || pdfBusy}>{pdfBusy ? <LoaderCircle size={15} className="landscape-ai-spin" /> : <FileDown size={15} />}{pdfBusy ? 'جارٍ تجهيز PDF' : 'تنزيل التصميم PDF'}</button></div>{imageUrl && <div className="landscape-real-preview"><div className="landscape-real-preview-label"><Sparkles size={15} /> صورة واقعية مولدة من طلبك</div><img src={imageUrl} alt={`تصميم لاندسكيب واقعي بناءً على: ${request}`} /></div>}{operations.length > 0 && <LandscapePlan operations={operations} />}{!imageUrl && !operations.length && <div className="landscape-ai-canvas"><div className="landscape-ai-canvas-empty"><MapPinned size={42} /><strong>سيظهر التصميم الواقعي هنا</strong><span>اكتب طلبك ليحوّل AI فكرتك إلى صورة لاندسكيب حقيقية.</span></div></div>}{assistantReply && <div className="landscape-ai-implementation-note"><span className="landscape-ai-answer-mark"><Sparkles size={16} /></span><div><strong>ملاحظات التنفيذ من المساعد</strong><p>{assistantReply}</p></div></div>}</section>
+    <header className="landscape-ai-header"><div className="landscape-ai-header-copy"><Link href="/" className="landscape-ai-back"><ArrowRight size={16} />العودة للموقع</Link><div className="landscape-ai-eyebrow">QADRI AI / LANDSCAPE</div><h1>حوّل فكرتك إلى لاندسكيب حقيقي</h1><p>أرفق صورة أرضك واكتب التعديلات التي تريدها؛ سيحاول AI تطبيقها على المشهد نفسه مع مخطط بصري للمراجعة قبل التنفيذ.</p></div><div className={`landscape-ai-status ${aiReady ? 'is-ready' : ''}`}><span />{aiReady === null ? 'جارٍ التحقق من AI' : aiReady ? 'المساعد متصل' : 'المساعد بانتظار التفعيل'}</div></header>
+    <section className="landscape-ai-builder" aria-label="صورة الأرض ووصف تصميم الاندسكيب"><div className="landscape-reference-wrap"><label htmlFor="landscape-reference-image" className={`landscape-ai-upload ${referenceImage ? 'has-image' : ''}`}>
+      {referenceImage ? <><img src={referenceImage.previewUrl} alt="معاينة صورة الأرض المرجعية" /><span className="landscape-ai-upload-shade" /><span className="landscape-ai-upload-selected"><ImagePlus size={14} />{referenceImage.name}</span><span className="landscape-ai-upload-change"><ImagePlus size={15} />غيّر صورة الأرض</span></> : <span className="landscape-ai-upload-empty"><span className="landscape-ai-upload-icon">{preparingImage ? <LoaderCircle size={25} className="landscape-ai-spin" /> : <ImagePlus size={27} />}</span><strong>{preparingImage ? 'جارٍ تجهيز الصورة…' : 'أرفق صورة الأرض أو الحديقة'}</strong><small>JPG أو PNG أو WebP · حتى 20 ميغابايت</small></span>}
+      <input id="landscape-reference-image" className="landscape-reference-input" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || preparingImage} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void handleReferenceImage(file); }} />
+    </label>{referenceImage && <button type="button" className="landscape-reference-remove" onClick={() => setReferenceImage(null)} aria-label="إزالة صورة الأرض" disabled={busy}><X size={15} /></button>}</div><section className="landscape-ai-brief" aria-label="طلب المستخدم للمساعد"><div className="landscape-ai-brief-top"><span className="landscape-ai-avatar"><BrainCircuit size={21} /></span><div><span className="landscape-ai-eyebrow">SMART LANDSCAPE ASSISTANT</span><h2>ما الذي تريد تنفيذه؟</h2></div><Sparkles size={19} className="landscape-ai-sparkle" /></div><p className="landscape-ai-brief-note">اكتب وصفًا واضحًا للعناصر المطلوبة ومواقعها. إذا أرفقت صورة، سيستخدمها AI لتعديل المشهد نفسه؛ ويمكنك أيضًا المتابعة بالنص وحده.</p><textarea value={request} onChange={(event) => setRequest(event.target.value)} maxLength={4000} rows={9} placeholder="مثال: أضف 20 شجرة ليمون موزعة على صفوف مع شبكة ري بالتنقيط…" /><div className="landscape-ai-actions"><button type="button" className="landscape-ai-generate" onClick={() => void generatePlan()} disabled={!request.trim() || busy || preparingImage}>{busy ? <LoaderCircle size={17} className="landscape-ai-spin" /> : <WandSparkles size={17} />}{busy ? 'جارٍ تعديل المشهد وتوليد المخطط…' : 'ولّد التصميم على صورتي'}</button><span>{aiReady ? 'الصورة المرجعية اختيارية؛ التصور الناتج تقريبي' : 'يمكنك كتابة الطلب بعد تفعيل AI'}</span></div>{error && <p className="landscape-ai-error" role="alert">{error}</p>}</section></section>
+    <section className="landscape-ai-result" aria-label="التصميم الواقعي لمساعد الاندسكيب"><div className="landscape-ai-result-bar"><div><span className="landscape-ai-eyebrow">AI REALISTIC DESIGN</span><strong>التصور الواقعي للموقع</strong></div><button type="button" className="landscape-ai-pdf" onClick={() => void downloadPdf()} disabled={!assistantReply || pdfBusy}>{pdfBusy ? <LoaderCircle size={15} className="landscape-ai-spin" /> : <FileDown size={15} />}{pdfBusy ? 'جارٍ تجهيز PDF' : 'تنزيل التصميم PDF'}</button></div>{imageGenerationFailed && <div className="landscape-image-fallback" role="status">تعذر توليد الصورة هذه المرة؛ لكن مخطط العناصر وملاحظات التنفيذ ما زالا متاحين. جرّب مرة أخرى لاحقًا.</div>}{imageUrl && <div className="landscape-real-preview"><div className="landscape-real-preview-label"><Sparkles size={15} /> {resultUsedReference ? 'تصور معدل على صورة أرضك' : 'صورة واقعية مولدة من طلبك'}</div><img src={imageUrl} alt={`تصميم لاندسكيب واقعي بناءً على: ${request}`} /></div>}{operations.length > 0 && <LandscapePlan operations={operations} />}{!imageUrl && !operations.length && <div className="landscape-ai-canvas"><div className="landscape-ai-canvas-empty"><MapPinned size={42} /><strong>سيظهر التصميم الواقعي هنا</strong><span>أرفق صورة أرضك واكتب التعديلات لتوليد تصور فوق المشهد.</span></div></div>}{assistantReply && <div className="landscape-ai-implementation-note"><span className="landscape-ai-answer-mark"><Sparkles size={16} /></span><div><strong>ملاحظات التنفيذ من المساعد</strong><p>{assistantReply}</p></div></div>}</section>
     <div ref={pdfRef} className="landscape-ai-pdf-export" aria-hidden="true"><div className="landscape-ai-pdf-brand">QADRI AI / LANDSCAPE</div><h2>مخطط مساعد الاندسكيب التنفيذي</h2><h3>طلب العميل</h3><p>{request}</p><h3>ملاحظات التنفيذ</h3><p>{assistantReply}</p></div>
   </main>;
 }
