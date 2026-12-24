@@ -1757,3 +1757,14 @@ html[dir="rtl"] .public-home .public-topline>.weather-above-logo{grid-column:1;j
 .auth-form label{color:#41495d}.auth-form input{border-color:#dfe3ee;background:#fafbfe;color:#11172a}.auth-form input::placeholder{color:#a0a7b6}.auth-form input:focus{border-color:var(--navy,#020618);box-shadow:0 0 0 4px rgba(2,6,24,.1)}
 .auth-submit-btn{border-color:var(--navy,#020618);background:var(--navy,#020618)}.auth-submit-btn:hover{background:#111a34;box-shadow:0 8px 18px rgba(2,6,24,.17)}.auth-submit-btn:focus-visible{outline-color:rgba(2,6,24,.22)}
 .auth-notice{border-color:#dce1ed;background:#f5f7fc;color:#38425b}.auth-form-footer .account-switch{color:#56617a}.auth-form-footer .account-switch:hover{color:var(--navy,#020618)}
+
+/* Dedicated footer contact card keeps the email easy to find without mixing it into navigation. */
+.public-footer .footer-contact-card{display:flex;align-items:center;gap:11px;width:max-content;max-width:100%;margin-inline:12px;padding:10px 13px;border:1px solid #ffffff35;border-radius:12px;background:#ffffff0d;color:#fff;text-decoration:none;transition:background .2s,border-color .2s,transform .2s;}
+.public-footer .footer-contact-card:hover{background:#ffffff18;border-color:#ffffff65;transform:translateY(-2px);}
+.footer-contact-icon{width:35px;height:35px;display:grid;place-items:center;flex:none;border-radius:10px;background:#ffffff;color:#234b37;}
+.footer-contact-copy{display:grid;gap:3px;}
+.footer-contact-copy>span{font-size:10px;color:#ffffffb8;}
+.footer-contact-copy strong{font-size:12px;font-weight:650;color:#fff;}
+.footer-contact-arrow{flex:none;color:#ffffffb8;transition:transform .2s;}
+.footer-contact-card:hover .footer-contact-arrow{transform:translate(2px,-2px);}
+@media(max-width:760px){.public-footer .footer-contact-card{margin-inline:0;}}
