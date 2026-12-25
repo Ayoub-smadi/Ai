@@ -10,8 +10,7 @@ function renderApp() {
   }).render(<ErrorBoundary><App /></ErrorBoundary>);
 }
 const storageBootstrap = bootstrapRemoteStorage();
-const renderFallback = new Promise<void>((resolve) => window.setTimeout(resolve, 2500));
-void Promise.race([storageBootstrap, renderFallback]).then(renderApp).catch((error: unknown) => {
+void storageBootstrap.catch((error: unknown) => {
   console.error('Remote storage bootstrap failed; rendering the application without remote data.', error);
-  renderApp();
 });
+renderApp();

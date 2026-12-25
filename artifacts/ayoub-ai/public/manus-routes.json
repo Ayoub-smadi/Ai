@@ -41,6 +41,10 @@
       "title": "/landscape-editor"
     },
     {
+      "path": "/landscape-2d",
+      "title": "لاندسكيب 2D"
+    },
+    {
       "path": "/landscape-3d",
       "title": "/landscape-3d"
     },

@@ -57,6 +57,7 @@ import IrrigationReminderMonitor from '@/components/irrigation-reminder-monitor'
 import { advancePlantAfterWatering, getActiveIrrigationPlan, IRRIGATION_PLAN_UPDATED_EVENT, setActiveIrrigationPlan, type IrrigationActivePlan } from '@/lib/irrigation-plan';
 import AboutUsPage from '@/pages/about-us-page';
 import LandscapeEditorPage from '@/pages/landscape-editor-page';
+import Landscape2DPage from '@/pages/landscape-2d-page';
 import Landscape3DPage from '@/pages/landscape-3d-page';
 import AdminClientsPage from '@/pages/admin-clients-page';
 import AlternativeQuoteExportButton from '@/components/alternative-quote-export';
@@ -516,7 +517,7 @@ function SupabasePublicPageNav() {
   return <header className="public-header"><nav className="public-nav" style={{ background: settings.primaryColor }} aria-label={tr(lang, 'Main navigation', 'التنقل الرئيسي')}><SiteBrand inverse /><div className="public-nav-links"><Link className="public-nav-link" href="/">{tr(lang, 'Home', 'الرئيسية')}</Link>{(settings.sitePages?.projects ?? true) && <Link className="public-nav-link" href="/economic-feasibility">{tr(lang, 'Economic feasibility', 'الجدوى الاقتصادية')}</Link>}<Link className="public-nav-link" href="/about">{tr(lang, 'About us', 'من نحن')}</Link>{(settings.sitePages?.quoteRequest ?? true) && <Link className="public-nav-link public-nav-quote-link" href="/plants">{tr(lang, 'Plant guide', 'دليل النباتات')}</Link>}{lang === 'ar' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link" href="/landscape-editor">{tr(lang, 'Landscape', 'لاندسكيب')}</Link>{lang === 'en' && <Link className="public-nav-link" href="/irrigation-plan">{tr(lang, 'Irrigation plan', 'خطة ري')}</Link>}<Link className="public-nav-link plant-treatment-nav-link" href="/plant-treatment"><Camera size={14} />{tr(lang, 'Plant treatment', 'معالجة النباتات')}</Link></div><div className="public-nav-actions"><LanguageButton />{isLoaded && (isSignedIn ? <><Link href="/account" className="btn secondary small">{tr(lang, 'Profile', 'ملفي')}</Link><SupabaseUserButton /></> : <Link href="/sign-in" className="btn secondary small">{tr(lang, 'Sign in', 'تسجيل الدخول')}</Link>)}</div></nav></header>;
 }
 function PublicPlantTreatmentRoute() { const { lang } = useLang(); return <><PublicPageNav /><PlantTreatmentPage lang={lang} /></>; }
-function PublicLandscapeEditorRoute() { return <AccountGate><PublicPageNav /><LandscapeEditorPage /></AccountGate>; }
+function PublicLandscapeEditorRoute() { return <AccountGate><PublicPageNav /><LandscapeEditorPage /><Landscape2DPage /></AccountGate>; }
 function PublicProjectsRoute() { const { settings } = useAdminSettings(); return <><PublicPageNav /><EconomicFeasibilityPage primaryColor={settings.primaryColor} /></>; }
 function AboutUsRoute() { const { settings } = useAdminSettings(); return <><PublicPageNav /><AboutUsPage primaryColor={settings.primaryColor} /></>; }
 function PublicPlantGuideRoute() { const { lang } = useLang(); return <><PublicPageNav /><PlantGuidePage lang={lang} /></>; }
@@ -1862,7 +1863,8 @@ function PublicPreviewRouter() {
     <Route path="/plants" component={PublicPlantGuideRoute} />
     <Route path="/plants/:plantId"><SupabaseAccountGate><SupabasePublicPageNav /><PublicPlantDetailContent /></SupabaseAccountGate></Route>
     <Route path="/plant-treatment" component={PublicPlantTreatmentRoute} />
-    <Route path="/landscape-editor"><PublicPageNav /><LandscapeEditorPage /></Route>
+    <Route path="/landscape-editor"><PublicPageNav /><LandscapeEditorPage /><Landscape2DPage /></Route>
+    <Route path="/landscape-2d"><PublicPageNav /><Landscape2DPage /></Route>
     <Route path="/landscape-3d"><AccountGate><PublicPageNav /><Landscape3DPage /></AccountGate></Route>
     <Route path="/admin/login" component={AdminLoginPage} />
     <Route path="/account" component={AccountProfilePage} />
@@ -1902,7 +1904,8 @@ function Router() {
     <Route path="/plants" component={PublicPlantGuideRoute} />
     <Route path="/plants/:plantId"><SupabaseAccountGate><SupabasePublicPageNav /><PublicPlantDetailContent /></SupabaseAccountGate></Route>
     <Route path="/plant-treatment" component={PublicPlantTreatmentRoute} />
-    <Route path="/landscape-editor"><PublicPageNav /><LandscapeEditorPage /></Route>
+    <Route path="/landscape-editor"><PublicPageNav /><LandscapeEditorPage /><Landscape2DPage /></Route>
+    <Route path="/landscape-2d"><PublicPageNav /><Landscape2DPage /></Route>
     <Route path="/landscape-3d"><SupabaseAccountGate><SupabasePublicPageNav /><Landscape3DPage /></SupabaseAccountGate></Route>
     <Route path="/sign-in/*?"><SupabaseAuthScreen mode="sign-in" /></Route>
     <Route path="/sign-up/*?"><SupabaseAuthScreen mode="sign-up" /></Route>
