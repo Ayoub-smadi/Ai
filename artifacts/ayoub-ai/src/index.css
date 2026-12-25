@@ -1759,7 +1759,7 @@ html[dir="rtl"] .public-home .public-topline>.weather-above-logo{grid-column:1;j
 .auth-notice{border-color:#dce1ed;background:#f5f7fc;color:#38425b}.auth-form-footer .account-switch{color:#56617a}.auth-form-footer .account-switch:hover{color:var(--navy,#020618)}
 
 /* Dedicated footer contact card keeps the email easy to find without mixing it into navigation. */
-.public-footer .footer-contact-card{display:flex;align-items:center;gap:11px;width:max-content;max-width:100%;margin-inline:12px;padding:10px 13px;border:1px solid #ffffff35;border-radius:12px;background:#ffffff0d;color:#fff;text-decoration:none;transition:background .2s,border-color .2s,transform .2s;}
+.public-footer .footer-contact-card{display:flex;align-items:center;justify-content:center;gap:11px;width:max-content;max-width:100%;margin:14px auto 0;padding:10px 13px;border:1px solid #ffffff35;border-radius:12px;background:#ffffff0d;color:#fff;text-decoration:none;transition:background .2s,border-color .2s,transform .2s;}
 .public-footer .footer-contact-card:hover{background:#ffffff18;border-color:#ffffff65;transform:translateY(-2px);}
 .footer-contact-icon{width:35px;height:35px;display:grid;place-items:center;flex:none;border-radius:10px;background:#ffffff;color:#234b37;}
 .footer-contact-copy{display:grid;gap:3px;}
