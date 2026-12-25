@@ -13,6 +13,7 @@ import type {
 import { readUserData, saveUserData } from '@/lib/user-account';
 import { getCurrentAccount } from '@/lib/user-account';
 import { getGuestId } from '@/lib/guest-identity';
+import { getCurrentAccessToken } from '@/lib/supabase';
 import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
 import SubscriptionPaywall from '@/components/subscription-paywall';
 
@@ -310,9 +311,10 @@ export default function LandscapeAiChat({ quote, onItemChange, onDrawingsChange,
     setMessages((current) => [...current, { role: 'user', content: message }]);
     setBusy(true);
     try {
+      const accessToken = await getCurrentAccessToken();
       const response = await fetch('/api/landscape-ai/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
         body: JSON.stringify({
           ...(account ? { accountId: account.id } : { guestId }),
           message,

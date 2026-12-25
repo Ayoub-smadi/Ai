@@ -3,6 +3,7 @@ import { z } from "../../../../lib/api-zod/node_modules/zod/index.js";
 import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 import { createPlatformAiClient, isPlatformAiConfigured, platformAiMaxTokens, platformAiModel } from "../lib/platform-ai";
 
+import { getAdminUser } from "../lib/admin-access";
 const router: IRouter = Router();
 const requestSchema = z.object({
   accountId: z.string().max(128).optional(),
@@ -59,13 +60,16 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
   if (!parsed.success) { res.status(400).json({ error: "INVALID_REQUEST" }); return; }
   if (rateLimited(req.ip || req.socket.remoteAddress || "unknown")) { res.status(429).json({ error: "RATE_LIMITED" }); return; }
   if (!isPlatformAiConfigured()) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
-  const accountKey = accountKeyFrom(parsed.data.accountId || parsed.data.guestId);
-  if (!accountKey) { res.status(400).json({ error: "ACCOUNT_REQUIRED" }); return; }
-  if (!(await hasActiveSubscription(accountKey))) {
-    const usage = await consumeFreeUse(accountKey, "feasibility");
-    if (!usage.allowed) {
-      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "feasibility", used: usage.used, limit: usage.limit });
-      return;
+  const adminUser = await getAdminUser(req);
+  if (!adminUser) {
+    const accountKey = accountKeyFrom(parsed.data.accountId || parsed.data.guestId);
+    if (!accountKey) { res.status(400).json({ error: "ACCOUNT_REQUIRED" }); return; }
+    if (!(await hasActiveSubscription(accountKey))) {
+      const usage = await consumeFreeUse(accountKey, "feasibility");
+      if (!usage.allowed) {
+        res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "feasibility", used: usage.used, limit: usage.limit });
+        return;
+      }
     }
   }
   const studyDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Amman" }).format(new Date());

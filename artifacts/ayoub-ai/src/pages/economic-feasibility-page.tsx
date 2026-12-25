@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDollarSign, Droplets, Lea
 import "./economic-feasibility-page.css";
 import { getCurrentAccount } from "@/lib/user-account";
 import { getGuestId } from "@/lib/guest-identity";
+import { getCurrentAccessToken } from "@/lib/supabase";
 import { fetchAiEntitlements, type AiEntitlementStatus } from "@/lib/ai-entitlements";
 import SubscriptionPaywall from "@/components/subscription-paywall";
 
@@ -75,7 +76,8 @@ export default function EconomicFeasibilityPage({ primaryColor = "#020618" }: { 
     setStep(0);
     const timer = window.setInterval(() => setStep((current) => Math.min(current + 1, 3)), 1100);
     try {
-      const response = await fetch("/api/economic-feasibility", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...(account ? { accountId: account.id } : { guestId }) }) });
+      const accessToken = await getCurrentAccessToken();
+      const response = await fetch("/api/economic-feasibility", { method: "POST", headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, body: JSON.stringify({ ...form, ...(account ? { accountId: account.id } : { guestId }) }) });
       const payload = await response.json().catch(() => ({}));
       if (response.status === 402) { setPaywallOpen(true); void fetchAiEntitlements(account?.id || guestId, undefined, !account).then(setEntitlement).catch(() => undefined); return; }
       if (!response.ok) {

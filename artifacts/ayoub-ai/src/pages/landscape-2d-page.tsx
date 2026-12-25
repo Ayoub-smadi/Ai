@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, CircleDot, Droplets, Eraser, Flower2, MousePointer2, Redo2, Send, Sparkles, Sprout, Trash2, TreePine, Undo2, Waves, Wind } from 'lucide-react';
 import { plantLandscapeIcon } from '@/data/plant-landscape-icons';
+import { getCurrentAccessToken } from '@/lib/supabase';
 import './landscape-2d-page.css';
 
 type ToolId = 'select' | 'tree' | 'palm' | 'flower' | 'water' | 'path' | 'seating' | 'light' | 'erase';
@@ -97,7 +98,8 @@ export default function Landscape2DPage() {
     const message = prompt.trim(); if (!message || aiBusy) return;
     setAiBusy(true); setAiError(''); setChat((current) => [...current, { role: 'user', text: message }]); setPrompt('');
     try {
-      const response = await fetch('/api/landscape-ai/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, history: chat.slice(-6), plan: { items, availablePlants: [], drawings: [], textNotes: [] } }) });
+      const accessToken = await getCurrentAccessToken();
+      const response = await fetch('/api/landscape-ai/generate', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, body: JSON.stringify({ message, history: chat.slice(-6), plan: { items, availablePlants: [], drawings: [], textNotes: [] } }) });
       const data = await response.json().catch(() => null) as { reply?: string; operations?: unknown[]; error?: string } | null;
       if (!response.ok) throw new Error(data?.error || 'تعذر الوصول إلى المساعد الآن.');
       if (Array.isArray(data?.operations)) applyAiOperations(data.operations);

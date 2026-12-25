@@ -5,6 +5,7 @@ import { clientStorageTable, db } from "@workspace/db";
 import { accountKeyFrom, consumeFreeUse, hasActiveSubscription, type FreeFeature } from "../lib/ai-entitlements";
 import { createPlatformAiClient, isPlatformAiConfigured, platformAiMaxTokens, platformAiModel } from "../lib/platform-ai";
 
+import { getAdminUser } from "../lib/admin-access";
 const router: IRouter = Router();
 const requestSchema = z.object({
   message: z.string().trim().min(1).max(4000),
@@ -145,20 +146,23 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     return;
   }
 
-  const accountKey = accountKeyFrom(guestId) ?? accountKeyFrom(accountId);
-  if (!accountKey) {
-    res.status(401).json({ error: "ACCOUNT_REQUIRED" });
-    return;
-  }
-  const subscriptionActive = await hasActiveSubscription(accountKey);
-  if (!subscriptionActive) {
-    const feature: FreeFeature = context === "irrigation-plan" ? "irrigation"
-      : context === "landscape-editor" ? "landscape"
-      : context === "plant-treatment" ? "plantTreatment" : "chat";
-    const usage = await consumeFreeUse(accountKey, feature);
-    if (!usage.allowed) {
-      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature, used: usage.used, limit: usage.limit });
+  const adminUser = await getAdminUser(req);
+  if (!adminUser) {
+    const accountKey = accountKeyFrom(guestId) ?? accountKeyFrom(accountId);
+    if (!accountKey) {
+      res.status(401).json({ error: "ACCOUNT_REQUIRED" });
       return;
+    }
+    const subscriptionActive = await hasActiveSubscription(accountKey);
+    if (!subscriptionActive) {
+      const feature: FreeFeature = context === "irrigation-plan" ? "irrigation"
+        : context === "landscape-editor" ? "landscape"
+        : context === "plant-treatment" ? "plantTreatment" : "chat";
+      const usage = await consumeFreeUse(accountKey, feature);
+      if (!usage.allowed) {
+        res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature, used: usage.used, limit: usage.limit });
+        return;
+      }
     }
   }
 

@@ -5,6 +5,7 @@ import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai
 import { filterUnauthorizedDestructiveOperations } from "../lib/landscape-ai-policy";
 import { createPlatformAiClient, isPlatformAiConfigured, platformAiModel } from "../lib/platform-ai";
 
+import { getAdminUser } from "../lib/admin-access";
 const pointSchema = z.object({
   x: z.number().min(0).max(100),
   y: z.number().min(0).max(100),
@@ -123,7 +124,6 @@ const router: IRouter = Router();
 const supabaseAdmin = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } })
   : null;
-const adminEmail = (process.env.ADMIN_EMAIL || "smadiayoub1@gmail.com").trim().toLowerCase();
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 8;
 const requestsByIp = new Map<string, { count: number; resetAt: number }>();
@@ -237,11 +237,7 @@ Show the requested plants and structures as real, recognizable objects in a beli
 }
 
 async function isAdminRequest(req: Request): Promise<boolean> {
-  const authorization = req.get("Authorization");
-  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
-  if (!supabaseAdmin || !token) return false;
-  const { data, error } = await supabaseAdmin.auth.getUser(token);
-  return !error && data.user?.email?.trim().toLowerCase() === adminEmail;
+  return Boolean(await getAdminUser(req));
 }
 
 function pickRecordFields(record: Record<string, unknown>, fields: string[]): Record<string, unknown> {
@@ -288,15 +284,17 @@ router.post("/landscape-ai/generate", async (req, res): Promise<void> => {
     return;
   }
   const accountKey = accountKeyFrom(parsed.data.guestId) ?? accountKeyFrom(parsed.data.accountId);
-  if (!accountKey) {
-    res.status(401).json({ error: "ACCOUNT_REQUIRED" });
-    return;
-  }
-  if (!adminRequest && !(await hasActiveSubscription(accountKey))) {
-    const usage = await consumeFreeUse(accountKey, "landscape");
-    if (!usage.allowed) {
-      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "landscape", used: usage.used, limit: usage.limit });
+  if (!adminRequest) {
+    if (!accountKey) {
+      res.status(401).json({ error: "ACCOUNT_REQUIRED" });
       return;
+    }
+    if (!(await hasActiveSubscription(accountKey))) {
+      const usage = await consumeFreeUse(accountKey, "landscape");
+      if (!usage.allowed) {
+        res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "landscape", used: usage.used, limit: usage.limit });
+        return;
+      }
     }
   }
   const { message, history = [], plan, siteImage } = parsed.data;

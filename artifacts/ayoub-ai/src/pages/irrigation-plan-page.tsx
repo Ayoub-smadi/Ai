@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ArrowLeft, Check, Droplets, Leaf, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { getCurrentAccount } from '@/lib/user-account';
 import { getGuestId } from '@/lib/guest-identity';
+import { getCurrentAccessToken } from '@/lib/supabase';
 import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
 import SubscriptionPaywall from '@/components/subscription-paywall';
 import { getActiveIrrigationPlan, scheduleFirstWaterAt, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
@@ -178,9 +179,10 @@ export default function IrrigationPlanPage() {
     if (!drafts.length) { setError('أضف نباتًا واحدًا على الأقل قبل التحليل.'); return; }
     setError(''); setResult(null); setActivationMessage(''); setBusy(true);
     try {
+      const accessToken = await getCurrentAccessToken();
       const response = await fetch('/api/agriculture-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
         body: JSON.stringify({
           ...(account ? { accountId: account.id } : { guestId }),
           context: 'irrigation-plan',

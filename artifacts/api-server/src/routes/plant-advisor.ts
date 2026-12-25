@@ -4,6 +4,7 @@ import { AUTHORITATIVE_PLANTS } from "../data/plant-catalog";
 import { accountKeyFrom, consumeFreeUse, hasActiveSubscription } from "../lib/ai-entitlements";
 import { createPlatformAiClient, isPlatformAiConfigured, platformAiModel } from "../lib/platform-ai";
 
+import { getAdminUser } from "../lib/admin-access";
 const requestSchema = z.object({
   accountId: z.string().max(128).optional(),
   guestId: z.string().max(128).optional(),
@@ -115,16 +116,19 @@ router.post("/plant-advisor/analyze-soil", async (req, res): Promise<void> => {
     res.status(429).json({ error: "RATE_LIMITED" });
     return;
   }
-  const accountKey = accountKeyFrom(parsed.data.guestId) ?? accountKeyFrom(parsed.data.accountId);
-  if (!accountKey) {
-    res.status(401).json({ error: "ACCOUNT_REQUIRED" });
-    return;
-  }
-  if (!(await hasActiveSubscription(accountKey))) {
-    const usage = await consumeFreeUse(accountKey, "plantTreatment");
-    if (!usage.allowed) {
-      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "plantTreatment", used: usage.used, limit: usage.limit });
+  const adminUser = await getAdminUser(req);
+  if (!adminUser) {
+    const accountKey = accountKeyFrom(parsed.data.guestId) ?? accountKeyFrom(parsed.data.accountId);
+    if (!accountKey) {
+      res.status(401).json({ error: "ACCOUNT_REQUIRED" });
       return;
+    }
+    if (!(await hasActiveSubscription(accountKey))) {
+      const usage = await consumeFreeUse(accountKey, "plantTreatment");
+      if (!usage.allowed) {
+        res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "plantTreatment", used: usage.used, limit: usage.limit });
+        return;
+      }
     }
   }
   const userContext = JSON.stringify({ countryAr, region, availablePlants: candidates });
@@ -224,13 +228,16 @@ router.post("/plant-advisor/analyze-plant", async (req, res): Promise<void> => {
   if (isRateLimited(ip) || activeAnalyses >= MAX_CONCURRENT_ANALYSES) { res.status(429).json({ error: "RATE_LIMITED" }); return; }
   const parsed = plantHealthRequestSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "INVALID_REQUEST" }); return; }
-  const accountKey = accountKeyFrom(parsed.data.guestId) ?? accountKeyFrom(parsed.data.accountId);
-  if (!accountKey) { res.status(401).json({ error: "ACCOUNT_REQUIRED" }); return; }
-  if (!(await hasActiveSubscription(accountKey))) {
-    const usage = await consumeFreeUse(accountKey, "plantTreatment");
-    if (!usage.allowed) {
-      res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "plantTreatment", used: usage.used, limit: usage.limit });
-      return;
+  const adminUser = await getAdminUser(req);
+  if (!adminUser) {
+    const accountKey = accountKeyFrom(parsed.data.guestId) ?? accountKeyFrom(parsed.data.accountId);
+    if (!accountKey) { res.status(401).json({ error: "ACCOUNT_REQUIRED" }); return; }
+    if (!(await hasActiveSubscription(accountKey))) {
+      const usage = await consumeFreeUse(accountKey, "plantTreatment");
+      if (!usage.allowed) {
+        res.status(402).json({ error: "SUBSCRIPTION_REQUIRED", feature: "plantTreatment", used: usage.used, limit: usage.limit });
+        return;
+      }
     }
   }
   activeAnalyses += 1;
