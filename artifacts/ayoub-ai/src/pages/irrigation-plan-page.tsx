@@ -10,7 +10,6 @@ import './irrigation-plan-page.css';
 
 const MAX_IMAGE_RAW_BYTES = 15 * 1024 * 1024;
 const MAX_IMAGE_ENCODED_BYTES = 1_350_000;
-const MAX_PLANTS_PER_PLAN = 6;
 type ImageKind = 'soil' | 'plant';
 type DraftPlant = {
   id: string;
@@ -155,11 +154,10 @@ export default function IrrigationPlanPage() {
     event.preventDefault();
     setError('');
     setActivationMessage('');
-    if (!plantName.trim()) { setError('اكتب نوع النبات قبل إضافته.'); return; }
+    if (!plantName.trim()) { setError('اكتب اسم النبات قبل إضافته.'); return; }
     if (!country.trim()) { setError('اكتب الدولة حتى يكون التحليل مرتبطًا بالموقع.'); return; }
     if (!stage.trim()) { setError('اكتب مرحلة نمو النبات قبل إضافته.'); return; }
     if (!soilImage) { setError('ارفع صورة التربة لهذا النبات أولًا.'); return; }
-    if (drafts.length >= MAX_PLANTS_PER_PLAN) { setError(`الحد الأقصى ${MAX_PLANTS_PER_PLAN} نباتات في الخطة الواحدة.`); return; }
     const item: DraftPlant = {
       id: makeId(), plantName: plantName.trim(), country: country.trim(), region: region.trim(), stage: stage.trim(),
       soilImageDataUrl: soilImage, ...(plantImage ? { plantImageDataUrl: plantImage } : {}),
@@ -257,9 +255,9 @@ export default function IrrigationPlanPage() {
     </section>
     <div className="irrigation-layout">
       <form className="irrigation-builder" onSubmit={addPlant}>
-        <div className="irrigation-section-title"><span>01</span><div><h2>أضف نبتة إلى الخطة</h2><p>إضافة النبتة لا تستدعي AI؛ حلّل المجموعة بعد تجهيزها.</p></div></div>
+        <div className="irrigation-section-title"><span>01</span><div><h2>أضف نبتة إلى الخطة</h2><p>أضف النباتات التي تريدها، ثم حلّلها كلها دفعة واحدة.</p></div></div>
         <div className="irrigation-form-grid">
-          <label>نوع النبات<input disabled={busy} value={plantName} onChange={(event) => setPlantName(event.target.value)} placeholder="اكتب نوع النبات أو الصنف" required /></label>
+          <label>اسم النبات<input disabled={busy} value={plantName} onChange={(event) => setPlantName(event.target.value)} placeholder="اكتب اسم النبات أو الصنف" required /></label>
           <label>الدولة<input disabled={busy} value={country} onChange={(event) => setCountry(event.target.value)} placeholder="اكتب الدولة" required /></label>
           <label>المنطقة<input disabled={busy} value={region} onChange={(event) => setRegion(event.target.value)} placeholder="اختياري" /></label>
           <label>مرحلة النمو<input disabled={busy} value={stage} onChange={(event) => setStage(event.target.value)} placeholder="مثال: شجرة مثمرة بعمر ٣ سنوات" required /></label>
@@ -280,7 +278,7 @@ export default function IrrigationPlanPage() {
         </div>
         {imageError && <p className="irrigation-error" role="alert">{imageError}</p>}
         {error && <p className="irrigation-error" role="alert">{error}</p>}
-        <button className="irrigation-add" type="submit" disabled={busy || drafts.length >= MAX_PLANTS_PER_PLAN}><Leaf size={16}/>{drafts.length >= MAX_PLANTS_PER_PLAN ? 'اكتمل الحد الأقصى' : 'إضافة إلى خطة الري'}</button>
+        <button className="irrigation-add" type="submit" disabled={busy}><Leaf size={16}/>إضافة إلى خطة الري</button>
       </form>
       <aside className="irrigation-side">
         <div className="irrigation-side-icon"><img src="/drop.png" alt="قطرة ماء"/></div>
@@ -290,7 +288,7 @@ export default function IrrigationPlanPage() {
     </div>
 
     <section className="irrigation-results">
-      <header><div><span className="irrigation-kicker">الخطوة 02</span><h2>النباتات المضافة <b>{drafts.length}/{MAX_PLANTS_PER_PLAN}</b></h2></div></header>
+      <header><div><span className="irrigation-kicker">الخطوة 02</span><h2>النباتات المضافة <b>{drafts.length}</b></h2></div></header>
       {!drafts.length ? <div className="irrigation-empty"><Leaf size={26}/><strong>لم تضف نباتات بعد</strong><span>أضف كل نبات وصورة تربته قبل بدء التحليل.</span></div> : <>
           <div className="irrigation-table-wrap"><table className="irrigation-queue-table"><thead><tr><th>النبات / الصنف</th><th>مرحلة النمو</th><th>صور التحليل</th><th>إجراء</th></tr></thead><tbody>{drafts.map((item) => <tr key={item.id}><td><strong>{item.plantName}</strong><small>{item.country}{item.region ? ` · ${item.region}` : ''}</small></td><td>{item.stage}</td><td><div className="irrigation-queue-photos"><span><img src={item.soilImageDataUrl} alt="التربة"/> تربة</span>{item.plantImageDataUrl && <span><img src={item.plantImageDataUrl} alt="النبتة"/> نبتة</span>}</div></td><td><button className="irrigation-remove" type="button" disabled={busy} onClick={() => removePlant(item.id)} aria-label={`حذف ${item.plantName}`}><Trash2 size={15}/> حذف</button></td></tr>)}</tbody></table></div>
         <div className="irrigation-ai">
@@ -317,7 +315,7 @@ export default function IrrigationPlanPage() {
       <div className="irrigation-activate">
         <label>تاريخ أول سقاية<input type="date" min={localDateString(new Date())} value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></label>
         <label>وقت التنبيه اليومي<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
-        <button className="irrigation-activate-button" type="button" disabled={activating} onClick={() => void activatePlan()}>{activating ? 'جارٍ تفعيل الخطة…' : 'تفعيل خطة الري'} <Check size={16}/></button>
+        <button className="irrigation-activate-button" type="button" disabled={activating} onClick={() => void activatePlan()}>{activating ? 'جارٍ تفعيل الخطة…' : 'تفعيل وحفظ الخطة'} <Check size={16}/></button>
       </div>
       <p className="irrigation-reminder-note">إشعارات المتصفح تعمل عند فتح الموقع ومنح الإذن فقط. إذا أُغلق الموقع فلن يصل تنبيه خلفي؛ تبقى مواعيد الري محفوظة في ملفك.</p>
       {activationMessage && <div className="irrigation-notice" role="status">{activationMessage} {activePlan && <a href="/account">افتح ملفك الشخصي <ArrowLeft size={13}/></a>}</div>}
