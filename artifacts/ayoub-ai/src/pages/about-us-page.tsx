@@ -76,7 +76,7 @@ const steps = [
 export default function AboutUsPage({ primaryColor = '#020618' }: { primaryColor?: string }) {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'من نحن | المهندس الزراعي الذكي';
+    document.title = 'من نحن | دليلك الزراعي الذكي';
     return () => { document.title = previousTitle; };
   }, []);
 
@@ -85,8 +85,8 @@ export default function AboutUsPage({ primaryColor = '#020618' }: { primaryColor
       <section className="about-site-hero" aria-labelledby="about-site-title">
         <div className="about-site-hero-glow" aria-hidden="true" />
         <div className="about-site-hero-content">
-          <span className="about-site-eyebrow"><Leaf size={15} /> من نحن · دليل الزراعي الذكي</span>
-          <h1 id="about-site-title">المهندس الزراعي<br /><span>الذكي، أقرب إليك.</span></h1>
+          <span className="about-site-eyebrow"><Leaf size={15} /> من نحن · دليلك الزراعي الذكي</span>
+          <h1 id="about-site-title">دليلك الزراعي<br /><span>الذكي، أقرب إليك.</span></h1>
           <p>منصة رقمية تجمع أدوات ومعلومات زراعية عملية للمزارعين وأصحاب الحدائق ومحبي النباتات. تساعدك على فهم احتياجات نباتاتك، تنظيم الري، استكشاف المشكلات، تخطيط المساحات الخضراء، والبدء بقراءة أولية لمشروعك الزراعي.</p>
           <div className="about-site-hero-actions">
             <a href="#about-site-services" className="about-site-primary-action">استكشف خدمات الموقع <ArrowLeft size={17} /></a>
@@ -97,16 +97,11 @@ export default function AboutUsPage({ primaryColor = '#020618' }: { primaryColor
         <div className="about-site-hero-art">
           <div className="about-site-art-orbit orbit-one" aria-hidden="true" />
           <div className="about-site-art-orbit orbit-two" aria-hidden="true" />
-          <figure className="about-site-brand-frame">
-            <img
-              src="/brand/ayoub-ai-icon.jpeg"
-              alt="أيقونة المهندس الزراعي الذكي: نبتة مبتسمة مع رمز تقني"
-              width={400}
-              height={400}
-              decoding="async"
-            />
-          </figure>
-          <div className="about-site-brand-signature"><span>دليل الزراعي الذكي</span><small>زراعة أذكى، خطوة بخطوة</small></div>
+          <div className="about-site-hero-brand" aria-label="دليلك الزراعي الذكي">
+            <span className="about-site-hero-slogan">زراعة أذكى، خطوة بخطوة</span>
+            <strong>دليلك الزراعي الذكي</strong>
+            <span className="about-site-hero-brand-rule" aria-hidden="true" />
+          </div>
         </div>
       </section>
 
