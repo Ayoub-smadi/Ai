@@ -97,11 +97,16 @@ export default function AboutUsPage({ primaryColor = '#020618' }: { primaryColor
         <div className="about-site-hero-art">
           <div className="about-site-art-orbit orbit-one" aria-hidden="true" />
           <div className="about-site-art-orbit orbit-two" aria-hidden="true" />
-          <div className="about-site-hero-brand" aria-label="دليلك الزراعي الذكي">
-            <span className="about-site-hero-slogan">زراعة أذكى، خطوة بخطوة</span>
-            <strong>دليلك الزراعي الذكي</strong>
-            <span className="about-site-hero-brand-rule" aria-hidden="true" />
-          </div>
+          <figure className="about-site-brand-frame">
+            <img
+              src="/brand/ayoub-ai-icon.jpeg"
+              alt="شعار دليلك الزراعي الذكي"
+              width={400}
+              height={400}
+              decoding="async"
+            />
+          </figure>
+          <div className="about-site-brand-signature"><small>زراعة أذكى، خطوة بخطوة</small><span>دليلك الزراعي الذكي</span></div>
         </div>
       </section>
 
