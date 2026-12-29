@@ -71,9 +71,9 @@ const queryClient = new QueryClient();
 const supabasePubKey = Boolean(supabase);
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 type Lang = 'en' | 'ar';
-const LanguageContext = createContext<{ lang: Lang; setLang: (lang: Lang) => void }>({ lang: 'en', setLang: () => undefined });
+const LanguageContext = createContext<{ lang: Lang; setLang: (lang: Lang) => void }>({ lang: 'ar', setLang: () => undefined });
 function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('ayoub-language') as Lang) || 'en');
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('ayoub-language') as Lang) || 'ar');
   useEffect(() => { localStorage.setItem('ayoub-language', lang); document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
   return <LanguageContext.Provider value={{ lang, setLang }}>{children}</LanguageContext.Provider>;
 }
@@ -340,7 +340,7 @@ function SiteBrand({ inverse = false }: { inverse?: boolean }) {
 function HeroSlideshow() {
   const { lang } = useLang(); const { settings } = useAdminSettings(); const slides = settings.heroSlides?.length ? settings.heroSlides : [{ id: 'fallback', src: '/hero-slide-1.png', alt: 'QADRI AI visual' }]; const [active, setActive] = useState(0);
   useEffect(() => { if (slides.length < 2) return; const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), 2200); return () => window.clearInterval(timer); }, [slides.length]);
-  return <div className="hero-art hero-slideshow reveal"><div className="hero-slides">{slides.map((slide, index) => <img key={slide.id} className={`hero-slide ${index === active ? 'active' : ''}`} src={slide.src} alt={slide.alt || tr(lang, 'QADRI AI visual', 'صورة تعريفية')} />)}</div><div className="hero-slide-overlay"><span>{tr(lang, 'LIVE VISUAL SYSTEM', 'نظام بصري متحرك')}</span><div className="hero-slide-dots">{slides.map((slide, index) => <button key={slide.id} className={index === active ? 'active' : ''} onClick={() => setActive(index)} aria-label={`${tr(lang, 'Show image', 'عرض الصورة')} ${index + 1}`} />)}</div></div></div>;
+  return <div className="hero-art hero-slideshow reveal"><div className="hero-slides">{slides.map((slide, index) => <img key={slide.id} className={`hero-slide ${index === active ? 'active' : ''}`} src={slide.src} alt={slide.alt || tr(lang, 'QADRI AI visual', 'صورة تعريفية')} loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} decoding={index === 0 ? 'sync' : 'async'} />)}</div><div className="hero-slide-overlay"><span>{tr(lang, 'LIVE VISUAL SYSTEM', 'نظام بصري متحرك')}</span><div className="hero-slide-dots">{slides.map((slide, index) => <button key={slide.id} className={index === active ? 'active' : ''} onClick={() => setActive(index)} aria-label={`${tr(lang, 'Show image', 'عرض الصورة')} ${index + 1}`} />)}</div></div></div>;
 }
 type WeatherSnapshot = { temperature: number; apparent: number; humidity: number; wind: number; code: number; isDay: number; high: number; low: number; location: string };
 const WEATHER_FALLBACK = { latitude: 32.2800, longitude: 35.9000, label: 'جرش' };
