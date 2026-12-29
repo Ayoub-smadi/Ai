@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { advancePlantAfterWatering, createIrrigationPlanForFirstWatering, type VerifiedIrrigationPlant } from './irrigation-plan';
+import { advancePlantAfterWatering, calculateIrrigationMeasurements, createIrrigationPlanForFirstWatering, type IrrigationMeasurements, type VerifiedIrrigationPlant } from './irrigation-plan';
 
 const plant: VerifiedIrrigationPlant = {
   id: 'plant-1',
@@ -14,6 +14,36 @@ const plant: VerifiedIrrigationPlant = {
   citations: [{ title: 'مرجع زراعي', url: 'https://www.fao.org/4/t7202e/t7202e06.htm' }],
 };
 const secondPlant: VerifiedIrrigationPlant = { ...plant, id: 'plant-2', plantName: 'ليمون', intervalDays: 5 };
+const measurements: IrrigationMeasurements = {
+  fieldCapacityPercent: 30, wiltingPointPercent: 10, currentMoisturePercent: 18,
+  rootDepthM: 0.5, wettedAreaM2: 2, etoMmPerDay: 4, cropCoefficient: 0.8,
+  allowableDepletionFraction: 0.5, irrigationEfficiencyPercent: 80,
+};
+
+describe('deterministic irrigation calculations', () => {
+  it('calculates root-zone refill volume and interval from measured inputs', () => {
+    const result = calculateIrrigationMeasurements(measurements);
+    assert.ok(result);
+    assert.equal(result.litersPerPlant, 150);
+    assert.equal(result.intervalDays, 15);
+    assert.equal(result.waterDue, true);
+    assert.equal(result.triggerMoisturePercent, 20);
+  });
+
+  it('withholds due status until measured moisture reaches the MAD threshold', () => {
+    const result = calculateIrrigationMeasurements({ ...measurements, currentMoisturePercent: 25 });
+    assert.ok(result);
+    assert.equal(result.waterDue, false);
+    assert.equal(result.daysUntilDue, 8);
+    assert.equal(result.litersPerPlant, 125);
+  });
+
+  it('rejects missing, impossible, or out-of-range measurements', () => {
+    assert.equal(calculateIrrigationMeasurements({ ...measurements, fieldCapacityPercent: 9 }), null);
+    assert.equal(calculateIrrigationMeasurements({ ...measurements, etoMmPerDay: Number.NaN }), null);
+    assert.equal(calculateIrrigationMeasurements({ ...measurements, irrigationEfficiencyPercent: 0 }), null);
+  });
+});
 
 describe('irrigation plan scheduling', () => {
   it('uses the selected first watering appointment as the initial reminder for each plant', () => {
