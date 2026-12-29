@@ -5,24 +5,38 @@ import { getGuestId } from '@/lib/guest-identity';
 import { getCurrentAccessToken } from '@/lib/supabase';
 import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
 import SubscriptionPaywall from '@/components/subscription-paywall';
-import { calculateIrrigationMeasurements, createIrrigationPlanForFirstWatering, getActiveIrrigationPlan, IRRIGATION_ALLOWED_SOURCE_URLS, scheduleFirstWaterAt, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCalculation, type IrrigationCitation, type IrrigationMeasurements } from '@/lib/irrigation-plan';
+import { createIrrigationPlanForFirstWatering, getActiveIrrigationPlan, IRRIGATION_ALLOWED_SOURCE_URLS, scheduleFirstWaterAt, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
 import './irrigation-plan-page.css';
 
 const MAX_IMAGE_RAW_BYTES = 15 * 1024 * 1024;
 const MAX_IMAGE_ENCODED_BYTES = 1_350_000;
 type ImageKind = 'soil' | 'plant';
-type MeasurementFields = { [K in keyof IrrigationMeasurements]: string };
-const emptyMeasurements: MeasurementFields = { fieldCapacityPercent: '', wiltingPointPercent: '', currentMoisturePercent: '', rootDepthM: '', wettedAreaM2: '', etoMmPerDay: '', cropCoefficient: '', allowableDepletionFraction: '', irrigationEfficiencyPercent: '' };
-const measurementFields: { key: keyof IrrigationMeasurements; label: string; unit: string; hint: string; min: number; max: number; step: string }[] = [
-  { key: 'fieldCapacityPercent', label: 'السعة الحقلية FC', unit: '% حجمي', hint: 'تحليل عينة تربة مخبري', min: 0.1, max: 100, step: '0.1' },
-  { key: 'wiltingPointPercent', label: 'نقطة الذبول PWP', unit: '% حجمي', hint: 'تحليل عينة تربة مخبري', min: 0, max: 99.9, step: '0.1' },
-  { key: 'currentMoisturePercent', label: 'رطوبة التربة الحالية', unit: '% حجمي', hint: 'مجس داخل منطقة الجذور', min: 0, max: 100, step: '0.1' },
-  { key: 'rootDepthM', label: 'عمق الجذور الفعّال', unit: 'متر', hint: 'قياس ميداني', min: 0.05, max: 10, step: '0.01' },
-  { key: 'wettedAreaM2', label: 'المساحة المبتلة للنبتة', unit: 'م²', hint: 'مساحة الري الفعلية', min: 0.01, max: 100000, step: '0.01' },
-  { key: 'etoMmPerDay', label: 'التبخر المرجعي ETo', unit: 'مم/يوم', hint: 'محطة طقس محلية موثوقة', min: 0.01, max: 20, step: '0.1' },
-  { key: 'cropCoefficient', label: 'معامل المحصول Kc', unit: 'بلا وحدة', hint: 'مرجع زراعي لنوع النبات ومرحلته', min: 0.05, max: 2.5, step: '0.01' },
-  { key: 'allowableDepletionFraction', label: 'نسبة الاستنزاف MAD', unit: '0–1', hint: 'قيمة موصى بها للمحصول', min: 0.1, max: 0.8, step: '0.01' },
-  { key: 'irrigationEfficiencyPercent', label: 'كفاءة نظام الري', unit: '%', hint: 'اختبار تصريف الشبكة', min: 1, max: 100, step: '1' },
+type IrrigationFactors = {
+  locationType: string;
+  cultivar: string;
+  plantAge: string;
+  plantSize: string;
+  seasonMonth: string;
+  weatherConditions: string;
+  soilMoisturePercent: number;
+  soilType: string;
+  healthStatus: string;
+  growthStage: string;
+  irrigationSystem: string;
+};
+type FactorDraft = Omit<IrrigationFactors, 'soilMoisturePercent'> & { soilMoisturePercent: string };
+const emptyFactors: FactorDraft = { locationType: '', cultivar: '', plantAge: '', plantSize: '', seasonMonth: '', weatherConditions: '', soilMoisturePercent: '', soilType: '', healthStatus: '', growthStage: '', irrigationSystem: '' };
+const factorFields: { key: Exclude<keyof FactorDraft, 'soilMoisturePercent'>; label: string; placeholder: string }[] = [
+  { key: 'locationType', label: 'مكان النبات', placeholder: 'داخلي أو خارجي' },
+  { key: 'cultivar', label: 'الاسم والصنف', placeholder: 'مثال: ليمون ماير' },
+  { key: 'plantAge', label: 'عمر النبات', placeholder: 'مثال: 3 سنوات' },
+  { key: 'plantSize', label: 'حجم النبات', placeholder: 'ارتفاع/حجم التاج/انتشار الجذور' },
+  { key: 'seasonMonth', label: 'الشهر والفصل', placeholder: 'مثال: تموز، صيف' },
+  { key: 'weatherConditions', label: 'الظروف الجوية', placeholder: 'حرارة، رطوبة، رياح، شمس' },
+  { key: 'soilType', label: 'نوع التربة', placeholder: 'رملية، طينية، طميية...' },
+  { key: 'healthStatus', label: 'الحالة الصحية', placeholder: 'سليم أو أعراض ظاهرة' },
+  { key: 'growthStage', label: 'مرحلة النمو', placeholder: 'إزهار، إثمار، خضري، سكون' },
+  { key: 'irrigationSystem', label: 'نظام الري', placeholder: 'تنقيط، رش، يدوي...' },
 ];
 type DraftPlant = {
   id: string;
@@ -34,15 +48,16 @@ type DraftPlant = {
   plantImageDataUrl?: string;
   soilFileName: string;
   plantFileName: string;
-  measurements: IrrigationMeasurements;
+  factors: IrrigationFactors;
 };
-type PlantAnalysis = IrrigationCalculation & {
+type PlantAnalysis = {
   id: string;
+  litersPerPlant: number;
+  intervalDays: number;
   recommendationAr: string;
   citations: IrrigationCitation[];
 };
 type IrrigationResult = { summaryAr: string; plants: PlantAnalysis[] };
-const numericAdvicePattern = /\d|[٠-٩۰-۹]|لتر|ليتر|أيام?|أسابيع?|فاصل|كمية ماء|كمية الري/i;
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -80,16 +95,18 @@ function validCitation(value: unknown): value is IrrigationCitation {
   return typeof citation.title === 'string' && citation.title.trim().length > 2
     && typeof citation.url === 'string' && IRRIGATION_ALLOWED_SOURCE_URLS.has(citation.url);
 }
-function validAiBatchResult(value: unknown, expectedIds: string[]): value is { summaryAr: string; plants: { id: string; recommendationAr: string; citations: IrrigationCitation[] }[] } {
+function validAiBatchResult(value: unknown, expectedIds: string[]): value is IrrigationResult {
   if (!value || typeof value !== 'object') return false;
   const result = value as { summaryAr?: unknown; plants?: unknown };
-  if (typeof result.summaryAr !== 'string' || result.summaryAr.trim().length < 8 || numericAdvicePattern.test(result.summaryAr) || !Array.isArray(result.plants) || result.plants.length !== expectedIds.length) return false;
+  if (typeof result.summaryAr !== 'string' || result.summaryAr.trim().length < 8 || !Array.isArray(result.plants) || result.plants.length !== expectedIds.length) return false;
   const ids = new Set<string>();
   for (const entry of result.plants) {
     if (!entry || typeof entry !== 'object') return false;
-    const plant = entry as { id?: unknown; recommendationAr?: unknown; citations?: unknown };
+    const plant = entry as { id?: unknown; litersPerPlant?: unknown; intervalDays?: unknown; recommendationAr?: unknown; citations?: unknown };
     if (typeof plant.id !== 'string' || !expectedIds.includes(plant.id) || ids.has(plant.id)) return false;
-    if (typeof plant.recommendationAr !== 'string' || plant.recommendationAr.trim().length < 3 || numericAdvicePattern.test(plant.recommendationAr)) return false;
+    if (typeof plant.litersPerPlant !== 'number' || !Number.isFinite(plant.litersPerPlant) || plant.litersPerPlant <= 0 || plant.litersPerPlant > 5000) return false;
+    if (typeof plant.intervalDays !== 'number' || !Number.isInteger(plant.intervalDays) || plant.intervalDays < 1 || plant.intervalDays > 90) return false;
+    if (typeof plant.recommendationAr !== 'string' || plant.recommendationAr.trim().length < 3) return false;
     if (!Array.isArray(plant.citations) || plant.citations.length < 1 || plant.citations.length > 4 || !plant.citations.every(validCitation)) return false;
     ids.add(plant.id);
   }
@@ -97,7 +114,7 @@ function validAiBatchResult(value: unknown, expectedIds: string[]): value is { s
 }
 function validBatchResult(value: unknown, expectedIds: string[]): value is IrrigationResult {
   if (!validAiBatchResult(value, expectedIds)) return false;
-  return (value as IrrigationResult).plants.every((plant) => Number.isFinite(plant.litersPerPlant) && plant.litersPerPlant > 0 && plant.litersPerPlant <= 5000 && Number.isInteger(plant.intervalDays) && plant.intervalDays >= 1 && plant.intervalDays <= 90 && typeof plant.waterDue === 'boolean');
+  return (value as IrrigationResult).plants.every((plant) => Number.isFinite(plant.litersPerPlant) && plant.litersPerPlant > 0 && plant.litersPerPlant <= 5000 && Number.isInteger(plant.intervalDays) && plant.intervalDays >= 1 && plant.intervalDays <= 90);
 }
 function localDateString(date: Date): string {
   const year = date.getFullYear();
@@ -114,7 +131,7 @@ function makeId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `plant-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 function imageLabel(kind: ImageKind, fileName: string) {
-  return kind === 'soil' ? (fileName || 'مطلوبة للتحليل · JPG أو PNG أو WebP') : (fileName || 'اختيارية · ملاحظة حالة النبات');
+  return fileName || (kind === 'soil' ? 'مطلوبة للتحليل · JPG أو PNG أو WebP' : 'مطلوبة للتحليل · ملاحظة حالة النبات');
 }
 function errorText(code: string) {
   if (code === 'SUBSCRIPTION_REQUIRED' || code === '402') return 'تحليل AI لخطة الري يتطلب الاشتراك.';
@@ -132,7 +149,7 @@ export default function IrrigationPlanPage() {
   const [country, setCountry] = useState('');
   const [region, setRegion] = useState('');
   const [stage, setStage] = useState('');
-  const [measurementDraft, setMeasurementDraft] = useState<MeasurementFields>(emptyMeasurements);
+  const [factorDraft, setFactorDraft] = useState<FactorDraft>(emptyFactors);
   const [soilImage, setSoilImage] = useState('');
   const [soilFileName, setSoilFileName] = useState('');
   const [plantImage, setPlantImage] = useState('');
@@ -168,19 +185,21 @@ export default function IrrigationPlanPage() {
     if (!country.trim()) { setError('اكتب الدولة حتى يكون التحليل مرتبطًا بالموقع.'); return; }
     if (!stage.trim()) { setError('اكتب مرحلة نمو النبات قبل إضافته.'); return; }
     if (!soilImage) { setError('ارفع صورة التربة لهذا النبات أولًا.'); return; }
-    if (measurementFields.some(({ key }) => !measurementDraft[key].trim())) { setError('أدخل جميع قياسات التربة والجذور والطقس وكفاءة الري؛ لن نعرض كمية أو فاصلًا دونها.'); return; }
-    const measurements = Object.fromEntries(measurementFields.map(({ key }) => [key, Number(measurementDraft[key])])) as unknown as IrrigationMeasurements;
-    if (!calculateIrrigationMeasurements(measurements)) { setError('تحقق من القياسات والوحدات: FC أكبر من PWP، والرطوبة لا تتجاوز FC، وأدخل قيمًا ضمن الحدود الموضحة.'); return; }
+    if (!plantImage) { setError('ارفع صورة النبتة لهذا النبات حتى يعتمد التحليل على الصورتين.'); return; }
+    if (factorFields.some(({ key }) => !factorDraft[key].trim()) || !factorDraft.soilMoisturePercent.trim()) { setError('أدخل عوامل النبات والتربة والطقس ونظام الري قبل إضافة النبتة.'); return; }
+    const soilMoisturePercent = Number(factorDraft.soilMoisturePercent);
+    if (!Number.isFinite(soilMoisturePercent) || soilMoisturePercent < 0 || soilMoisturePercent > 100) { setError('أدخل رطوبة تربة حالية بين 0 و100%.'); return; }
+    const factors = { ...factorDraft, soilMoisturePercent } as IrrigationFactors;
     const item: DraftPlant = {
       id: makeId(), plantName: plantName.trim(), country: country.trim(), region: region.trim(), stage: stage.trim(),
       soilImageDataUrl: soilImage, ...(plantImage ? { plantImageDataUrl: plantImage } : {}),
-      soilFileName, plantFileName, measurements,
+      soilFileName, plantFileName, factors,
     };
     setDrafts((current) => [...current, item]);
     setPlantName('');
     setSoilImage(''); setSoilFileName('');
     setPlantImage(''); setPlantFileName('');
-    setMeasurementDraft(emptyMeasurements);
+    setFactorDraft(emptyFactors);
     setImageError(''); setResult(null); setError('');
   };
   const removePlant = (id: string) => {
@@ -198,9 +217,9 @@ export default function IrrigationPlanPage() {
         body: JSON.stringify({
           ...(account ? { accountId: account.id } : { guestId }),
           context: 'irrigation-plan',
-          message: `حلل نوع كل نبات وعمره أو مرحلة نموه وصورة التربة وصفًا نوعيًا فقط. ممنوع إخراج أي كمية أو فاصل ري رقمي؛ يحسب التطبيق الأرقام من القياسات المدخلة. عدد النباتات: ${drafts.length}. أعد بندًا لكل معرّف مرفق.`,
-          irrigationPlants: drafts.map(({ id, plantName: name, country: countryName, region: area, stage: growthStage, measurements, soilImageDataUrl, plantImageDataUrl }) => ({
-            id, plantName: name, country: countryName, region: area, stage: growthStage, measurements, soilImageDataUrl,
+          message: `حلل عوامل الري المدخلة لكل نبات مع صورة التربة وصورة النبتة، وأعد كمية الماء والفاصل المناسبين بناءً عليها. لا تتجاهل أي عامل. عدد النباتات: ${drafts.length}. أعد بندًا لكل معرّف مرفق.`,
+          irrigationPlants: drafts.map(({ id, plantName: name, country: countryName, region: area, stage: growthStage, factors, soilImageDataUrl, plantImageDataUrl }) => ({
+            id, plantName: name, country: countryName, region: area, stage: growthStage, factors, soilImageDataUrl,
             ...(plantImageDataUrl ? { plantImageDataUrl } : {}),
           })),
         }),
@@ -210,8 +229,8 @@ export default function IrrigationPlanPage() {
       if (!response.ok) throw new Error(payload?.error || 'AI_UNAVAILABLE');
       void fetchAiEntitlements(account?.id || guestId, undefined, !account).then(setEntitlement).catch(() => undefined);
       const ai = payload?.result;
-      if (!validAiBatchResult(ai, drafts.map((item) => item.id))) throw new Error('INVALID_AI_RESPONSE');
-      setResult({ ...ai, plants: ai.plants.map((entry) => { const draft = drafts.find((item) => item.id === entry.id)!; const calculation = calculateIrrigationMeasurements(draft.measurements); if (!calculation) throw new Error('INVALID_AI_RESPONSE'); return { ...entry, ...calculation }; }) });
+      if (!validBatchResult(ai, drafts.map((item) => item.id))) throw new Error('INVALID_AI_RESPONSE');
+      setResult(ai);
     } catch (reason) {
       const code = reason instanceof Error ? reason.message : '';
       setError(errorText(code));
@@ -263,7 +282,7 @@ export default function IrrigationPlanPage() {
       <div className="irrigation-hero-copy">
         <span className="irrigation-kicker"><Sparkles size={15}/> خطة متعددة النباتات بتحليل موثّق</span>
         <h1>خطة ري <span>مبنية على AI</span></h1>
-        <p>أدخل القياسات المطلوبة لكل نبتة؛ AI يصف النبات والتربة نوعيًا فقط، والحساب الرقمي يتم من القياسات. بعد مراجعة النتيجة اختر موعد أول سقاية.</p>
+        <p>أدخل عوامل النبات والتربة والطقس ونظام الري، وأرفق صور التربة والنبتة؛ تعتمد كمية الري والفاصل على هذه البيانات مجتمعة.</p>
         <div className="irrigation-proof"><span><Droplets size={15}/> كمية لكل نبتة</span><span><Leaf size={15}/> مراجع زراعية</span></div>
       </div>
       <div className="irrigation-watermark"><img src="/watering-can.png" alt="إبريق ري"/></div>
@@ -277,7 +296,7 @@ export default function IrrigationPlanPage() {
           <label>المنطقة<input disabled={busy} value={region} onChange={(event) => setRegion(event.target.value)} placeholder="اختياري" /></label>
           <label>عمر النبتة / مرحلة النمو<input disabled={busy} value={stage} onChange={(event) => setStage(event.target.value)} placeholder="مثال: شتلة عمرها ٦ أشهر أو شجرة عمرها ٣ سنوات" required /></label>
         </div>
-        <div className="irrigation-measurements"><div><strong>قياسات إلزامية لكل نبتة</strong><p>أدخل قيمًا مقاسة أو من مصدر محلي موثوق. صورة التربة لا تكشف هذه القياسات.</p></div><div className="irrigation-measurement-grid">{measurementFields.map(({ key, label, unit, hint, min, max, step }) => <label key={key}>{label} <small>{unit}</small><input type="number" disabled={busy} min={min} max={max} step={step} value={measurementDraft[key]} onChange={(event) => setMeasurementDraft((current) => ({ ...current, [key]: event.target.value }))} placeholder={hint} required /></label>)}</div><p className="irrigation-measurement-note">FC وPWP من تحليل تربة، والرطوبة من مجس بمنطقة الجذور، وETo من محطة طقس، وKc/MAD من مرجع المحصول، والكفاءة من اختبار الشبكة.</p></div>
+        <div className="irrigation-factors"><div><strong>العوامل التي تحدد كمية الري</strong><p>أدخل معلومات العامل لكل نبتة؛ لا تعتمد النتيجة على الصورة وحدها.</p></div><div className="irrigation-factor-grid">{factorFields.map(({ key, label, placeholder }) => <label key={key}>{label}<input disabled={busy} value={factorDraft[key]} onChange={(event) => setFactorDraft((current) => ({ ...current, [key]: event.target.value }))} placeholder={placeholder} required /></label>)}<label>رطوبة التربة الحالية (%)<input type="number" min="0" max="100" step="0.1" disabled={busy} value={factorDraft.soilMoisturePercent} onChange={(event) => setFactorDraft((current) => ({ ...current, soilMoisturePercent: event.target.value }))} placeholder="قياس ميداني من 0 إلى 100" required /></label></div><p className="irrigation-factor-note">تؤثر هذه العوامل في كمية الري: نوع النبات وصنفه، مكانه، عمره وحجمه، الشهر والطقس، رطوبة التربة، نوع التربة، حالته الصحية، مرحلة نموه، ونظام الري.</p></div>
         <div className="irrigation-uploads">
           <label className="irrigation-upload">
             {soilImage ? <img src={soilImage} alt="صورة التربة المختارة"/> : <span className="irrigation-upload-icon"><Upload size={20}/></span>}
@@ -299,7 +318,7 @@ export default function IrrigationPlanPage() {
       <aside className="irrigation-side">
         <div className="irrigation-side-icon"><img src="/drop.png" alt="قطرة ماء"/></div>
         <h3>كيف نحسب الكمية؟</h3>
-        <p>لا يُنتج AI أرقامًا. كمية التعبئة تُحسب من فرق FC ورطوبة الجذور والمساحة وكفاءة الري. الفاصل من MAD وعمق الجذور وETo×Kc. الصورة لا تحل محل تحليل التربة أو المجس.</p>
+        <p>تُقدّر الكمية والفاصل من عوامل النبات والتربة والطقس ونظام الري، مع قراءة صورة التربة وصورة النبتة معًا. كلما كانت المدخلات والصور أدق كانت النتيجة أدق.</p>
       </aside>
     </div>
 
@@ -322,7 +341,7 @@ export default function IrrigationPlanPage() {
         return <article className="irrigation-entry" key={analysis.id}>
           <div className="irrigation-entry-photo">{plant.plantImageDataUrl ? <img src={plant.plantImageDataUrl} alt=""/> : <Leaf size={22}/>}</div>
           <div className="irrigation-entry-main"><div className="irrigation-entry-title"><div><h3>{plant.plantName}</h3><span>{plant.stage}{plant.region ? ` · ${plant.region}` : ''}</span></div></div>
-            <div className="irrigation-metrics"><div><strong>{analysis.litersPerPlant} لتر</strong><span>{analysis.waterDue ? 'إعادة التعبئة المحسوبة من القياس الحالي' : 'حجم عند بلوغ العتبة؛ أعد قياس الرطوبة حينها'}</span></div><div><strong>كل {analysis.intervalDays} يوم</strong><span>بعد الري · محسوب من MAD وETc</span></div><div><strong>{analysis.waterDue ? 'الري مستحق' : `انتظر نحو ${analysis.daysUntilDue} يومًا`}</strong><span>{analysis.waterDue ? 'وفق الرطوبة المقاسة وحدّ الاستنزاف' : `الرطوبة أعلى من عتبة ${analysis.triggerMoisturePercent}%`}</span></div></div>
+            <div className="irrigation-metrics"><div><strong>{analysis.litersPerPlant} لتر</strong><span>الكمية المقترحة لكل نبتة</span></div><div><strong>كل {analysis.intervalDays} يوم</strong><span>الفاصل المقترح بين السقيات</span></div><div><strong>{plant.factors.soilMoisturePercent}%</strong><span>رطوبة التربة التي أدخلها العامل</span></div></div>
             <p className="irrigation-recommendation">{analysis.recommendationAr}</p>
             <ul className="irrigation-citations">{analysis.citations.map((citation) => <li key={citation.url}><a href={citation.url} target="_blank" rel="noreferrer">{citation.title}</a></li>)}</ul>
           </div>

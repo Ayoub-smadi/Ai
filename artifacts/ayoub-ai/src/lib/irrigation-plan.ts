@@ -4,49 +4,6 @@ export const IRRIGATION_PLAN_STORAGE_KEY = 'qadri-irrigation-plan-v1';
 export const IRRIGATION_PLAN_UPDATED_EVENT = 'qadri-irrigation-plan-updated';
 
 export type IrrigationCitation = { title: string; url: string };
-export type IrrigationMeasurements = {
-  fieldCapacityPercent: number;
-  wiltingPointPercent: number;
-  currentMoisturePercent: number;
-  rootDepthM: number;
-  wettedAreaM2: number;
-  etoMmPerDay: number;
-  cropCoefficient: number;
-  allowableDepletionFraction: number;
-  irrigationEfficiencyPercent: number;
-};
-export type IrrigationCalculation = {
-  litersPerPlant: number;
-  intervalDays: number;
-  waterDue: boolean;
-  daysUntilDue: number;
-  triggerMoisturePercent: number;
-};
-
-/** Deterministic root-zone deficit and depletion scheduling. All moisture values are volumetric percentages. */
-export function calculateIrrigationMeasurements(input: IrrigationMeasurements): IrrigationCalculation | null {
-  const values = Object.values(input);
-  if (values.some((value) => !Number.isFinite(value))) return null;
-  const { fieldCapacityPercent: fc, wiltingPointPercent: pwp, currentMoisturePercent: current,
-    rootDepthM, wettedAreaM2, etoMmPerDay, cropCoefficient, allowableDepletionFraction: mad,
-    irrigationEfficiencyPercent: efficiency } = input;
-  if (fc <= 0 || fc > 100 || pwp < 0 || pwp >= fc || current < 0 || current > fc
-    || rootDepthM < 0.05 || rootDepthM > 10 || wettedAreaM2 < 0.01 || wettedAreaM2 > 100000
-    || etoMmPerDay <= 0 || etoMmPerDay > 20 || cropCoefficient < 0.05 || cropCoefficient > 2.5
-    || mad < 0.1 || mad > 0.8 || efficiency < 1 || efficiency > 100) return null;
-  const tawMm = ((fc - pwp) / 100) * rootDepthM * 1000;
-  const trigger = fc - mad * (fc - pwp);
-  const etcMmPerDay = etoMmPerDay * cropCoefficient;
-  const waterDue = current <= trigger;
-  const deficitMm = Math.max(0, ((fc - current) / 100) * rootDepthM * 1000);
-  const refillDepthMm = waterDue ? deficitMm : mad * tawMm;
-  const litersPerPlant = refillDepthMm * wettedAreaM2 / (efficiency / 100);
-  const intervalDays = Math.max(1, Math.floor((mad * tawMm) / etcMmPerDay));
-  const daysUntilDue = waterDue ? 0 : Math.max(0, Math.ceil((((current - trigger) / 100) * rootDepthM * 1000) / etcMmPerDay));
-  if (!Number.isFinite(intervalDays) || intervalDays > 90 || !Number.isFinite(litersPerPlant) || litersPerPlant > 5000) return null;
-  return { litersPerPlant: Math.round(litersPerPlant * 100) / 100, intervalDays, waterDue, daysUntilDue, triggerMoisturePercent: Math.round(trigger * 100) / 100 };
-}
-
 export const IRRIGATION_ALLOWED_SOURCE_URLS = new Set([
   'https://www.fao.org/4/t7202e/t7202e06.htm',
   'https://openknowledge.fao.org/bitstreams/e7d053e8-9c16-4ceb-80d5-990865b794c6/download',

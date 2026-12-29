@@ -7,18 +7,19 @@ import { createPlatformAiClient, isPlatformAiConfigured, platformAiMaxTokens, pl
 
 import { getAdminUser } from "../lib/admin-access";
 const router: IRouter = Router();
-const irrigationMeasurementsSchema = z.object({
-  fieldCapacityPercent: z.number().min(0.1).max(100),
-  wiltingPointPercent: z.number().min(0).max(99.9),
-  currentMoisturePercent: z.number().min(0).max(100),
-  rootDepthM: z.number().min(0.05).max(10),
-  wettedAreaM2: z.number().min(0.01).max(100000),
-  etoMmPerDay: z.number().min(0.01).max(20),
-  cropCoefficient: z.number().min(0.05).max(2.5),
-  allowableDepletionFraction: z.number().min(0.1).max(0.8),
-  irrigationEfficiencyPercent: z.number().min(1).max(100),
-}).strict().refine((values) => values.fieldCapacityPercent > values.wiltingPointPercent
-  && values.currentMoisturePercent <= values.fieldCapacityPercent);
+const irrigationFactorsSchema = z.object({
+  locationType: z.string().trim().min(1).max(100),
+  cultivar: z.string().trim().min(1).max(160),
+  plantAge: z.string().trim().min(1).max(100),
+  plantSize: z.string().trim().min(1).max(200),
+  seasonMonth: z.string().trim().min(1).max(100),
+  weatherConditions: z.string().trim().min(1).max(300),
+  soilMoisturePercent: z.number().finite().min(0).max(100),
+  soilType: z.string().trim().min(1).max(120),
+  healthStatus: z.string().trim().min(1).max(240),
+  growthStage: z.string().trim().min(1).max(160),
+  irrigationSystem: z.string().trim().min(1).max(160),
+}).strict();
 const requestSchema = z.object({
   message: z.string().trim().min(1).max(4000),
   history: z.array(z.object({
@@ -38,11 +39,11 @@ const requestSchema = z.object({
     country: z.string().trim().min(1).max(100),
     region: z.string().trim().max(160),
     stage: z.string().trim().min(1).max(160),
-    measurements: irrigationMeasurementsSchema,
+    factors: irrigationFactorsSchema,
     soilImageDataUrl: z.string().min(100).max(5_000_000)
       .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
     plantImageDataUrl: z.string().min(100).max(5_000_000)
-      .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
+      .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
   }).strict()).min(1).optional(),
 }).strict();
 const responseSchema = z.object({ reply: z.string().min(1).max(4000) });
@@ -56,6 +57,8 @@ const irrigationResultSchema = z.object({
   summaryAr: z.string().trim().min(8).max(900),
   plants: z.array(z.object({
     id: z.string().trim().min(1).max(128),
+    litersPerPlant: z.number().finite().positive().max(5000),
+    intervalDays: z.number().int().min(1).max(90),
     recommendationAr: z.string().trim().min(3).max(500),
   }).strict()).min(1),
 }).strict();
@@ -71,9 +74,11 @@ const irrigationOutputJsonSchema = {
         additionalProperties: false,
         properties: {
           id: { type: "string" },
+          litersPerPlant: { type: "number" },
+          intervalDays: { type: "integer" },
           recommendationAr: { type: "string" },
         },
-        required: ["id", "recommendationAr"],
+        required: ["id", "litersPerPlant", "intervalDays", "recommendationAr"],
       },
     },
   },
@@ -165,9 +170,9 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
   if (context === "irrigation-plan") {
     const systemPrompt = [
       "أنت مساعد زراعي متخصص في الري. أجب بالعربية فقط وباختصار حذر.",
-      "ستتلقى قائمة نباتات بالمعرّفات تتضمن نوع/اسم النبات وعمره أو مرحلة نموه وموقعه وصورة التربة. أعد نتيجة مستقلة واحدة لكل معرّف وبالمعرّف نفسه تماماً، ولا تدمج النباتات ولا تحذف أو تضف معرّفات.",
-      "حلّل نوع النبات وعمره/مرحلة نموه والموقع والصور، واكتب ملاحظة نوعية قصيرة لكل نبتة عن العلامات المرئية واحتياجاتها العامة وحدود الاستنتاج. لا تذكر أي كمية ماء أو لترات أو فاصل أو جدول أو أرقام ري، ولا تخمّن قياسات أو طقسًا. الحسابات الرقمية تُجرى في التطبيق حصراً من قياسات صريحة يدخلها المستخدم. صورة التربة لا تكشف رطوبتها الحالية أو FC/PWP أو الحموضة أو الملوحة أو الخصوبة المؤكدة؛ اذكر هذه الحدود.",
-      "لا تُنشئ استشهادات أو روابط؛ الخادم سيرفق مصادره المعتمدة بعد التحقق. أعد JSON فقط بالشكل {summaryAr, plants:[{id, recommendationAr}]}.",
+      "ستتلقى قائمة نباتات بالمعرّفات تتضمن عوامل الري كاملة وصورة التربة وصورة النبتة. أعد نتيجة مستقلة واحدة لكل معرّف وبالمعرّف نفسه تماماً، ولا تدمج النباتات ولا تحذف أو تضف معرّفات.",
+      "اعتمد على كل عامل مدخل: نوع النبات وصنفه، مكانه، عمره، حجمه، الشهر والفصل، الظروف الجوية، رطوبة التربة الحالية، نوع التربة، الحالة الصحية، مرحلة النمو، ونظام الري. اقرأ صورة التربة وصورة النبتة كأدلة إضافية، ولا تجعل الصورة وحدها مصدرًا لقياس غير ظاهر. أخرج كمية ماء واقعية باللترات لكل نبتة وفاصلًا صحيحًا بالأيام بين 1 و90، مع توصية قصيرة تشرح أثر العوامل وحدود التقدير. لا تتجاهل أي عامل ولا تخترع معلومات ناقصة.",
+      "لا تُنشئ استشهادات أو روابط؛ الخادم سيرفق مصادره المعتمدة بعد التحقق. أعد JSON فقط بالشكل {summaryAr, plants:[{id,litersPerPlant,intervalDays,recommendationAr}]}.",
       `المصادر المسموح بها حصريًا: ${JSON.stringify(irrigationSources)}`,
     ].join("\n");
     try {
@@ -183,9 +188,9 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: [
-            { type: "text", text: `${message}\nبيانات النباتات المطلوب تحليلها (احتفظ بالمعرّفات كما هي): ${JSON.stringify(irrigationPlants!.map(({ id, plantName, country, region, stage }) => ({ id, plantName, country, region, stage })))}` },
+            { type: "text", text: `${message}\nبيانات النباتات المطلوب تحليلها (احتفظ بالمعرّفات كما هي): ${JSON.stringify(irrigationPlants!.map(({ id, plantName, country, region, stage, factors }) => ({ id, plantName, country, region, stage, factors })))}` },
             ...irrigationPlants!.flatMap((plant) => [
-              { type: "text" as const, text: `معرّف ${plant.id}: الصورة التالية لعينة التربة الخاصة بـ${plant.plantName}؛ صف الظاهر فقط ولا تستنتج خواصًا كيميائية.` },
+              { type: "text" as const, text: `معرّف ${plant.id}: الصورة التالية لعينة التربة الخاصة بـ${plant.plantName}؛ استخدمها مع العوامل المدخلة ولا تستنتج خواصًا كيميائية غير ظاهرة.` },
               { type: "image_url" as const, image_url: { url: plant.soilImageDataUrl, detail: "auto" as const } },
               ...(plant.plantImageDataUrl ? [
                 { type: "text" as const, text: `صورة النبتة ذات المعرّف ${plant.id}؛ لاحظ الأعراض المرئية فقط.` },
@@ -208,11 +213,7 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
       const validated = irrigationResultSchema.safeParse(decoded);
       const submittedIds = irrigationPlants!.map((plant) => plant.id);
       const returnedIds = validated.success ? validated.data.plants.map((plant) => plant.id) : [];
-      const numericAdvicePattern = /\d|[٠-٩۰-۹]|لتر|ليتر|أيام?|أسابيع?|فاصل|كمية ماء|كمية الري/i;
-      const containsNumericAdvice = validated.success && (numericAdvicePattern.test(validated.data.summaryAr)
-        || validated.data.plants.some((plant) => numericAdvicePattern.test(plant.recommendationAr)));
       if (!validated.success ||
-          containsNumericAdvice ||
           new Set(submittedIds).size !== submittedIds.length ||
           returnedIds.length !== submittedIds.length ||
           new Set(returnedIds).size !== returnedIds.length ||
