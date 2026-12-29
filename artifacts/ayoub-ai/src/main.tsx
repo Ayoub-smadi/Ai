@@ -9,8 +9,12 @@ function renderApp() {
     onCaughtError: (error, errorInfo) => console.error(error, errorInfo.componentStack),
   }).render(<ErrorBoundary><App /></ErrorBoundary>);
 }
-const storageBootstrap = bootstrapRemoteStorage();
-void storageBootstrap.catch((error: unknown) => {
-  console.error('Remote storage bootstrap failed; rendering the application without remote data.', error);
-});
-renderApp();
+async function bootstrapAndRender() {
+  try {
+    await bootstrapRemoteStorage();
+  } catch (error: unknown) {
+    console.error('Remote storage bootstrap failed; rendering the application without remote data.', error);
+  }
+  renderApp();
+}
+void bootstrapAndRender();
