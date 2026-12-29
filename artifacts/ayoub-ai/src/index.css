@@ -112,8 +112,8 @@ h1,h2,h3,p { margin-top:0; } h1 {font-size:clamp(30px,4vw,43px);letter-spacing:-
 .empty-state p,.error-state p{font-size:11px;color:#02061872;line-height:1.6;max-width:330px;margin:0 auto 17px;}
 .skeleton{height:13px;background:#0206180a;border-radius:5px;animation:pulse 1.4s ease-in-out infinite;}
 .skeleton-card{border:1px solid #02061814;border-radius:14px;padding:20px;display:grid;gap:14px;}
-@keyframes pulse{50%{opacity:.42;}}@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-.reveal{animation:rise .45s ease both;}.reveal:nth-child(2){animation-delay:.06s}.reveal:nth-child(3){animation-delay:.12s}
+@keyframes pulse{50%{opacity:.42;}}
+.reveal{opacity:1;}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
 .field{display:flex;flex-direction:column;gap:7px;}.field.full{grid-column:1/-1;}
 .field label{font-size:11px;font-weight:600;}.field .hint{font-size:10px;color:#02061870;margin-top:-3px;}
