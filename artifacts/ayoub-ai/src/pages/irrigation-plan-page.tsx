@@ -5,7 +5,7 @@ import { getGuestId } from '@/lib/guest-identity';
 import { getCurrentAccessToken } from '@/lib/supabase';
 import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
 import SubscriptionPaywall from '@/components/subscription-paywall';
-import { getActiveIrrigationPlan, scheduleFirstWaterAt, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
+import { createIrrigationPlanAfterWateringToday, getActiveIrrigationPlan, IRRIGATION_ALLOWED_SOURCE_URLS, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
 import './irrigation-plan-page.css';
 
 const MAX_IMAGE_RAW_BYTES = 15 * 1024 * 1024;
@@ -30,12 +30,6 @@ type PlantAnalysis = {
   citations: IrrigationCitation[];
 };
 type IrrigationResult = { summaryAr: string; plants: PlantAnalysis[] };
-const allowedSources = new Set([
-  'https://www.fao.org/4/t7202e/t7202e06.htm',
-  'https://openknowledge.fao.org/bitstreams/e7d053e8-9c16-4ceb-80d5-990865b794c6/download',
-  'https://extension.umn.edu/natural-resources/conservation/agricultural-soil-and-water/basics-of-irrigation-scheduling',
-  'https://www.nrcs.usda.gov/sites/default/files/2022-11/texture-by-feel.pdf',
-]);
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -71,7 +65,7 @@ function validCitation(value: unknown): value is IrrigationCitation {
   if (!value || typeof value !== 'object') return false;
   const citation = value as Partial<IrrigationCitation>;
   return typeof citation.title === 'string' && citation.title.trim().length > 2
-    && typeof citation.url === 'string' && allowedSources.has(citation.url);
+    && typeof citation.url === 'string' && IRRIGATION_ALLOWED_SOURCE_URLS.has(citation.url);
 }
 function validBatchResult(value: unknown, expectedIds: string[]): value is IrrigationResult {
   if (!value || typeof value !== 'object') return false;
@@ -92,17 +86,6 @@ function validBatchResult(value: unknown, expectedIds: string[]): value is Irrig
 }
 function makeId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `plant-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-function localDateString(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-function defaultStartDate(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  return localDateString(date);
 }
 function imageLabel(kind: ImageKind, fileName: string) {
   return kind === 'soil' ? (fileName || 'مطلوبة للتحليل · JPG أو PNG أو WebP') : (fileName || 'اختيارية · ملاحظة حالة النبات');
@@ -134,7 +117,6 @@ export default function IrrigationPlanPage() {
   const [activating, setActivating] = useState(false);
   const [result, setResult] = useState<IrrigationResult | null>(null);
   const [reminderTime, setReminderTime] = useState('08:00');
-  const [startDate, setStartDate] = useState(defaultStartDate);
   const [activationMessage, setActivationMessage] = useState('');
   const [activePlan, setActivePlan] = useState<IrrigationActivePlan | null>(() => getActiveIrrigationPlan());
 
@@ -203,41 +185,36 @@ export default function IrrigationPlanPage() {
     } finally { setBusy(false); }
   };
   const activatePlan = async () => {
-    if (!result || drafts.length !== result.plants.length) return;
-    const firstWaterAt = scheduleFirstWaterAt(startDate, reminderTime);
-    if (!firstWaterAt || new Date(firstWaterAt).getTime() <= Date.now()) {
-      setError('اختار تاريخ ووقت أول سقاية بالمستقبل، وتأكد أن الوقت لم يمر اليوم.');
+    if (!result || !validBatchResult(result, drafts.map((item) => item.id))) {
+      setResult(null);
+      setError('لا يمكن تفعيل التذكيرات قبل اكتمال نتيجة موثقة وصالحة لكل النباتات. أعد التحليل بعد التحقق من المدخلات.');
       return;
     }
     setActivating(true); setError(''); setActivationMessage('');
-    let notificationPermission: NotificationPermission | 'unsupported' = 'unsupported';
+    let notificationsEnabled = false;
     try {
       if ('Notification' in window) {
-        notificationPermission = Notification.permission;
-        if (notificationPermission === 'default') notificationPermission = await Notification.requestPermission();
+        const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+        notificationsEnabled = permission === 'granted';
       }
-    } catch { notificationPermission = 'denied'; }
-    const now = new Date();
-    const plan: IrrigationActivePlan = {
-      id: makeId(), summaryAr: result.summaryAr, activatedAt: now.toISOString(), firstWaterAt, reminderTime,
-      notificationsEnabled: notificationPermission === 'granted',
-      plants: drafts.map((draft) => {
-        const analysis = result.plants.find((item) => item.id === draft.id)!;
-        return {
-          id: draft.id, plantName: draft.plantName, country: draft.country, region: draft.region, stage: draft.stage,
-          litersPerPlant: analysis.litersPerPlant, intervalDays: analysis.intervalDays,
-          recommendationAr: analysis.recommendationAr, citations: analysis.citations,
-          nextWaterAt: firstWaterAt,
-          lastNotifiedFor: null, lastWateredAt: null,
-        };
-      }),
-    };
+    } catch { notificationsEnabled = false; }
     try {
+      const now = new Date();
+      const plan = createIrrigationPlanAfterWateringToday({
+        id: makeId(), summaryAr: result.summaryAr, reminderTime, notificationsEnabled, now,
+        plants: drafts.map((draft) => {
+          const analysis = result.plants.find((item) => item.id === draft.id)!;
+          return {
+            id: draft.id, plantName: draft.plantName, country: draft.country, region: draft.region, stage: draft.stage,
+            litersPerPlant: analysis.litersPerPlant, intervalDays: analysis.intervalDays,
+            recommendationAr: analysis.recommendationAr, citations: analysis.citations,
+          };
+        }),
+      });
       setActiveIrrigationPlan(plan);
       setActivePlan(plan);
-      setActivationMessage(notificationPermission === 'granted'
-        ? 'تم تفعيل الخطة وحفظها في ملفك. ستصلك تنبيهات المتصفح عندما يكون الموقع مفتوحًا.'
-        : 'تم تفعيل الخطة وحفظها في ملفك. المواعيد ظاهرة في الملف؛ لم تُفعّل إشعارات المتصفح.');
+      const nextDates = plan.plants.map((plant) => `${plant.plantName}: ${new Intl.DateTimeFormat('ar', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(plant.nextWaterAt))}`).join('؛ ');
+      setActivationMessage(`${notificationsEnabled ? 'تم حفظ الخطة وتفعيل إشعارات المتصفح.' : 'تم حفظ الخطة، لكن إشعارات المتصفح غير مفعّلة.'} سجلنا أنك ستسقي اليوم؛ الموعد القادم حسب نتيجة التحليل: ${nextDates}`);
     } catch {
       setError('تعذر حفظ الخطة في ملفك؛ لم يتم تأكيد تفعيلها.');
     } finally { setActivating(false); }
@@ -313,9 +290,9 @@ export default function IrrigationPlanPage() {
         </article>;
       })}</div>
       <div className="irrigation-activate">
-        <label>تاريخ أول سقاية<input type="date" min={localDateString(new Date())} value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></label>
-        <label>وقت التنبيه اليومي<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
-        <button className="irrigation-activate-button" type="button" disabled={activating} onClick={() => void activatePlan()}>{activating ? 'جارٍ تفعيل الخطة…' : 'تفعيل وحفظ الخطة'} <Check size={16}/></button>
+        <div className="irrigation-first-water-today"><strong>السقية الأولى: اليوم</strong><span>سيُحسب موعد السقية التالية من فاصل الري الموثق لكل نبتة.</span></div>
+        <label>وقت التنبيه في موعد الري القادم<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
+        <button className="irrigation-activate-button" type="button" disabled={activating || !validBatchResult(result, drafts.map((item) => item.id))} onClick={() => void activatePlan()}>{activating ? 'جارٍ حفظ الخطة…' : 'سأسقي اليوم — احسب الموعد التالي وفعّل التنبيه'} <Check size={16}/></button>
       </div>
       <p className="irrigation-reminder-note">إشعارات المتصفح تعمل عند فتح الموقع ومنح الإذن فقط. إذا أُغلق الموقع فلن يصل تنبيه خلفي؛ تبقى مواعيد الري محفوظة في ملفك.</p>
       {activationMessage && <div className="irrigation-notice" role="status">{activationMessage} {activePlan && <a href="/account">افتح ملفك الشخصي <ArrowLeft size={13}/></a>}</div>}
