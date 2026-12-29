@@ -105,8 +105,7 @@ export default function OrderAlertControl() {
         if (sessionStorage.getItem(SUMMARY_SHOWN_KEY) !== 'true') {
           sessionStorage.setItem(SUMMARY_SHOWN_KEY, 'true');
           const pendingQuotes = quotes.filter((request) => request.status === 'pending').length;
-          const newOrders = orders.filter((order) => !order.status || order.status === 'new').length;
-          notify('ملخص الطلبات الجديدة', `طلبات عروض الأسعار: ${pendingQuotes} · طلبات المتجر: ${newOrders}`, undefined, undefined, pendingQuotes + newOrders > 0);
+          notify('ملخص الطلبات الجديدة', `طلبات عروض الأسعار: ${pendingQuotes}`, undefined, undefined, pendingQuotes > 0);
         }
         return;
       }
@@ -120,7 +119,7 @@ export default function OrderAlertControl() {
       for (const order of orders) {
         if (!previous.orders.has(order.id)) {
           const itemCount = order.items?.length ?? 0;
-          notify('طلب متجر جديد', `العميل: ${order.customerName || 'عميل المتجر'} · ${itemCount} منتج`, '/admin/store-orders', order.id);
+          notify('طلب متجر جديد', `العميل: ${order.customerName || 'عميل المتجر'} · ${itemCount} منتج`, undefined, order.id);
         }
       }
       seen.current = { quotes: new Set(quotes.map((request) => request.id)), orders: new Set(orders.map((order) => order.id)) };
