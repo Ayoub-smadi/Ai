@@ -338,7 +338,11 @@ function SiteBrand({ inverse = false }: { inverse?: boolean }) {
   return <Link href="/" className="brand" style={inverse ? { color: '#fff', padding: 0 } : undefined} onClick={handleClick} title="نقرتان لفتح دخول الأدمن"><span className="brand-mark"><img src={settings.logoUrl || '/chatbot.png'} alt="" /></span><span className="brand-name">{tr(lang, settings.brandNameEn, settings.brandNameAr)}</span></Link>;
 }
 function HeroSlideshow() {
-  const { lang } = useLang(); const { settings } = useAdminSettings(); const slides = settings.heroSlides?.length ? settings.heroSlides : [{ id: 'fallback', src: '/hero-slide-1.png', alt: 'QADRI AI visual' }]; const [active, setActive] = useState(0);
+  const { lang } = useLang(); const { settings } = useAdminSettings();
+  const customSlides = (settings.heroSlides || []).filter((slide) => slide.id !== 'default-hero-slide');
+  const slides = customSlides.length ? customSlides : (settings.heroSlides?.length ? settings.heroSlides : [{ id: 'fallback', src: '/hero-slide-1.png', alt: 'QADRI AI visual' }]);
+  const [active, setActive] = useState(0);
+  useEffect(() => { if (active >= slides.length) setActive(0); }, [slides.length, active]);
   useEffect(() => { if (slides.length < 2) return; const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), 2200); return () => window.clearInterval(timer); }, [slides.length]);
   return <div className="hero-art hero-slideshow reveal"><div className="hero-slides">{slides.map((slide, index) => <img key={slide.id} className={`hero-slide ${index === active ? 'active' : ''}`} src={slide.src} alt={slide.alt || tr(lang, 'QADRI AI visual', 'صورة تعريفية')} loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} decoding={index === 0 ? 'sync' : 'async'} />)}</div><div className="hero-slide-overlay"><span>{tr(lang, 'LIVE VISUAL SYSTEM', 'نظام بصري متحرك')}</span><div className="hero-slide-dots">{slides.map((slide, index) => <button key={slide.id} className={index === active ? 'active' : ''} onClick={() => setActive(index)} aria-label={`${tr(lang, 'Show image', 'عرض الصورة')} ${index + 1}`} />)}</div></div></div>;
 }
@@ -1789,7 +1793,8 @@ function AdminDashboardPage() {
   };
   const removeSocial = (id: string) => { const social = socialLinks.find((item) => item.id === id); if (!social) return; moveAdminEntityToTrash('socialLink', 'qadri-admin-settings', social as unknown as StoredAdminDocument, 'socialLinks'); update({ socialLinks: socialLinks.filter((item) => item.id !== id) }); };
   const removeHeroSlide = (id: string) => { const slide = heroSlides.find((item) => item.id === id); if (!slide) return; moveAdminEntityToTrash('heroSlide', 'qadri-admin-settings', slide as unknown as StoredAdminDocument, 'heroSlides'); update({ heroSlides: heroSlides.filter((item) => item.id !== id) }); };
-  const addHeroSlideUrl = () => { const src = heroSlideUrl.trim(); if (!src) return; update({ heroSlides: [...heroSlides, { id: `${Date.now()}`, src, alt: 'QADRI AI visual' }] }); setHeroSlideUrl(''); };
+  const withoutDefaultHeroSlide = (list: HeroSlide[]) => list.filter((slide) => slide.id !== 'default-hero-slide');
+  const addHeroSlideUrl = () => { const src = heroSlideUrl.trim(); if (!src) return; update({ heroSlides: [...withoutDefaultHeroSlide(heroSlides), { id: `${Date.now()}`, src, alt: 'QADRI AI visual' }] }); setHeroSlideUrl(''); };
   const addHeroSlideFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
     event.target.value = '';
@@ -1804,7 +1809,7 @@ function AdminDashboardPage() {
         const src = await uploadImageToSupabase(compressed, `hero/${id}.jpg`);
         slides.push({ id, src, alt: file.name || `صورة الصفحة الرئيسية ${index + 1}` });
       }
-      update({ heroSlides: [...heroSlides, ...slides] });
+      update({ heroSlides: [...withoutDefaultHeroSlide(heroSlides), ...slides] });
       setHeroSlideStatus(`تمت إضافة ${slides.length} ${slides.length === 1 ? 'صورة' : 'صور'} بنجاح.`);
     } catch (error) {
       const isQuota = error instanceof DOMException && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED');
