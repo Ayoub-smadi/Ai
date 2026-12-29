@@ -1798,3 +1798,12 @@ html[dir="rtl"] .public-home .public-topline>.weather-above-logo{grid-column:1;j
 .plant-treatment-measurement:focus-within{border-color:#91b58f;box-shadow:0 0 0 3px #91b58f1c}
 .plant-treatment-ai-actions{margin-top:13px}
 @media(max-width:700px){.plant-treatment-measurement{margin-top:13px;padding:13px}.plant-treatment-measurement input{height:46px;font-size:16px}}
+
+/* Managed plant catalog cards: equal height, always-visible edit/delete */
+.managed-plant-grid{align-items:stretch}
+.managed-plant-card{height:100%;display:flex;flex-direction:column}
+.managed-plant-photo{flex:0 0 176px;overflow:hidden}
+.managed-plant-photo img{display:block}
+.managed-plant-copy{display:flex;flex:1;flex-direction:column}
+.managed-plant-actions{margin-top:auto;padding-top:10px;border-top:1px solid #17251c14;gap:8px}
+.managed-plant-actions .btn{flex:1;justify-content:center}

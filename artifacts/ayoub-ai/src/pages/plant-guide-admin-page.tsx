@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { AlertTriangle, ArrowLeft, Check, ImagePlus, Leaf, Search, Upload, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, ImagePlus, Leaf, Pencil, Search, Trash2, Upload, X } from 'lucide-react';
 import { Link } from 'wouter';
 import {
+  deletePlantGuideRecord,
   getPlantGuideRecords,
+  isPlantGuideRecordDeleted,
   savePlantGuideRecord,
   type PlantGuideRecord,
   type PlantGuideReference,
@@ -46,7 +48,7 @@ function parseReferences(text: string): PlantGuideReference[] {
 }
 
 export default function PlantGuideAdminPage() {
-  const [plants, setPlants] = useState<PlantGuideRecord[]>(() => getPlantGuideRecords({ includeUnverifiedImages: true }));
+  const [plants, setPlants] = useState<PlantGuideRecord[]>(() => getPlantGuideRecords({ includeUnverifiedImages: true }).filter((plant) => !isPlantGuideRecordDeleted(plant)));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [query, setQuery] = useState('');
   const [reviewOnly, setReviewOnly] = useState(false);
@@ -130,11 +132,21 @@ export default function PlantGuideAdminPage() {
     };
     try {
       savePlantGuideRecord(saved);
-      setPlants(getPlantGuideRecords({ includeUnverifiedImages: true }));
+      setPlants(getPlantGuideRecords({ includeUnverifiedImages: true }).filter((plant) => !isPlantGuideRecordDeleted(plant)));
       setDraft(null);
       setNotice('حُفظت التعديلات في هذا المتصفح؛ تتم مزامنتها إلى التخزين البعيد عند تهيئة الخادم واتصاله بقاعدة البيانات.');
     } catch {
       setNotice('تعذر الحفظ؛ قد تكون مساحة التخزين المحلية ممتلئة. استخدم رابط صورة HTTPS أو ملفًا أصغر.');
+    }
+  };
+  const removePlant = (plant: PlantGuideRecord) => {
+    if (!window.confirm(`حذف نبات «${plant.nameAr}» نهائيًا من الدليل؟`)) return;
+    try {
+      deletePlantGuideRecord(plant.id);
+      setPlants((current) => current.filter((item) => item.id !== plant.id));
+      setNotice(`تم حذف «${plant.nameAr}» من الدليل.`);
+    } catch {
+      setNotice('تعذر حذف النبات؛ قد تكون مساحة التخزين المحلية ممتلئة.');
     }
   };
 
@@ -147,8 +159,8 @@ export default function PlantGuideAdminPage() {
     <section className="plant-guide-admin-toolbar"><label><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث بالاسم أو الاسم العلمي…" /></label><button type="button" className={reviewOnly ? 'active' : ''} onClick={() => setReviewOnly((value) => !value)}><AlertTriangle size={15} /> {reviewOnly ? 'عرض الكل' : `غير المكتمل (${reviewCount})`}</button><span>{filtered.length} من {plants.length}</span></section>
     {notice && <p className="plant-guide-admin-notice" role="status">{notice}</p>}
     <section className="plant-guide-admin-grid">{filtered.map((plant) => <article key={plant.id} className={`plant-guide-admin-card ${reviewNeeded(plant) ? 'needs-review' : ''}`}>
-      <div className="plant-guide-admin-photo">{plant.image?.imageUrl ? <img src={plant.image.imageUrl} alt={plant.nameAr} /> : <div><ImagePlus size={25} /><span>{plant.reviewReason || 'لا توجد صورة'}</span></div>}<button type="button" onClick={() => { setDraft(makeDraft(plant)); setNotice(''); }} aria-label={`تعديل ${plant.nameAr}`}>تعديل المحتوى</button></div>
-      <div className="plant-guide-admin-card-copy"><strong>{plant.nameAr}</strong><em>{plant.scientificName || plant.nameEn || 'الهوية غير موثقة'}</em><small>{plant.documentationStatus || 'not_reviewed'} · {plant.classifications[0]?.subcategoryAr || 'بدون تصنيف'}</small>{reviewNeeded(plant) && <span><AlertTriangle size={13} /> يحتاج توثيقًا</span>}</div>
+      <div className="plant-guide-admin-photo">{plant.image?.imageUrl ? <img src={plant.image.imageUrl} alt={plant.nameAr} /> : <div><ImagePlus size={25} /><span>{plant.reviewReason || 'لا توجد صورة'}</span></div>}</div>
+      <div className="plant-guide-admin-card-copy"><strong>{plant.nameAr}</strong><em>{plant.scientificName || plant.nameEn || 'الهوية غير موثقة'}</em><small>{plant.documentationStatus || 'not_reviewed'} · {plant.classifications[0]?.subcategoryAr || 'بدون تصنيف'}</small>{reviewNeeded(plant) && <span><AlertTriangle size={13} /> يحتاج توثيقًا</span>}<div className="plant-guide-admin-card-actions"><button type="button" className="plant-guide-admin-edit" onClick={() => { setDraft(makeDraft(plant)); setNotice(''); }} aria-label={`تعديل ${plant.nameAr}`}><Pencil size={14} /> تعديل</button><button type="button" className="plant-guide-admin-delete" onClick={() => removePlant(plant)} aria-label={`حذف ${plant.nameAr}`}><Trash2 size={14} /> حذف</button></div></div>
     </article>)}</section>
 
     {draft && <div className="plant-guide-admin-overlay" onClick={() => setDraft(null)}><section className="plant-guide-admin-editor" onClick={(event) => event.stopPropagation()}>

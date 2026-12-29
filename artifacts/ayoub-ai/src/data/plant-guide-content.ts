@@ -114,3 +114,16 @@ export function savePlantGuideRecord(record: PlantGuideRecord): void {
   localStorage.setItem(PLANT_GUIDE_STORAGE_KEY, JSON.stringify(overrides));
   window.dispatchEvent(new Event(PLANT_GUIDE_UPDATED_EVENT));
 }
+
+export function deletePlantGuideRecord(id: string): void {
+  const overrides = loadOverrides();
+  const base = directory.plants.find((plant) => plant.id === id);
+  if (base) overrides[id] = { ...overrides[id], nameAr: '', documentationStatus: 'not_found' as const, image: null, imageStatus: 'no_verified_image' as const };
+  else delete overrides[id];
+  localStorage.setItem(PLANT_GUIDE_STORAGE_KEY, JSON.stringify(overrides));
+  window.dispatchEvent(new Event(PLANT_GUIDE_UPDATED_EVENT));
+}
+
+export function isPlantGuideRecordDeleted(record: PlantGuideRecord): boolean {
+  return !record.nameAr?.trim() && record.documentationStatus === 'not_found';
+}
