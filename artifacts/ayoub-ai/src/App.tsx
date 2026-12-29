@@ -250,7 +250,7 @@ type AdminSettings = { brandNameEn: string; brandNameAr: string; phone: string; 
 const BRAND_LOGO_URL = '/alqadri-logo.png';
 const legacyBrandLogoUrls = new Set(['/chatbot.png', '/api/images/img-ff62d519fff1cfef7e1c1679']);
 const resolveDocumentLogo = (url?: string) => !url || legacyBrandLogoUrls.has(url) ? BRAND_LOGO_URL : url;
-const defaultAdminSettings: AdminSettings = { brandNameEn: 'Your Smart Agricultural Guide', brandNameAr: 'دليلك الزراعي الذكي', phone: '0777772211', primaryColor: '#020618', logoUrl: '/chatbot.png', heroTitleEn: 'A smarter\npartner for\nhealthier crops.', heroTitleAr: 'مهندس زراعي ذكي\nيساعدك على\nرعاية نباتاتك.', heroDescriptionEn: '', heroDescriptionAr: '', socialLinks: [], heroSlides: [{ id: 'default-hero-slide', src: '/hero-slide-1.png', alt: 'QADRI AI visual' }], sitePages: { projects: true, quoteRequest: true, store: true }, newsTickerEnabled: false, newsTickerText: '' };
+const defaultAdminSettings: AdminSettings = { brandNameEn: 'Your Smart Agricultural Guide', brandNameAr: 'دليلك الزراعي الذكي', phone: '0777772211', primaryColor: '#020618', logoUrl: '/chatbot.png', heroTitleEn: 'A smarter\npartner for\nhealthier crops.', heroTitleAr: 'مهندس زراعي ذكي\nيساعدك على\nرعاية نباتاتك.', heroDescriptionEn: '', heroDescriptionAr: '', socialLinks: [], heroSlides: [{ id: 'default-hero-slide', src: '/hero-main.jpg', alt: 'QADRI AI visual' }], sitePages: { projects: true, quoteRequest: true, store: true }, newsTickerEnabled: false, newsTickerText: '' };
 const migrateBrandName = (settings: AdminSettings): AdminSettings => settings;
 const AdminSettingsContext = createContext<{ settings: AdminSettings; update: (patch: Partial<AdminSettings>) => void }>({ settings: defaultAdminSettings, update: () => undefined });
 function AdminSettingsProvider({ children }: { children: ReactNode }) {
@@ -340,7 +340,7 @@ function SiteBrand({ inverse = false }: { inverse?: boolean }) {
 function HeroSlideshow() {
   const { lang } = useLang(); const { settings } = useAdminSettings();
   const customSlides = (settings.heroSlides || []).filter((slide) => slide.id !== 'default-hero-slide');
-  const slides = customSlides.length ? customSlides : (settings.heroSlides?.length ? settings.heroSlides : [{ id: 'fallback', src: '/hero-slide-1.png', alt: 'QADRI AI visual' }]);
+  const slides = customSlides.length ? customSlides : (settings.heroSlides?.length ? settings.heroSlides : [{ id: 'fallback', src: '/hero-main.jpg', alt: 'QADRI AI visual' }]);
   const [active, setActive] = useState(0);
   useEffect(() => { if (active >= slides.length) setActive(0); }, [slides.length, active]);
   useEffect(() => { if (slides.length < 2) return; const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), 2200); return () => window.clearInterval(timer); }, [slides.length]);
