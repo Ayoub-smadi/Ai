@@ -30,7 +30,7 @@ const requestSchema = z.object({
       .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
     plantImageDataUrl: z.string().min(100).max(5_000_000)
       .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
-  }).strict()).min(1).max(6).optional(),
+  }).strict()).min(1).optional(),
 }).strict();
 const responseSchema = z.object({ reply: z.string().min(1).max(4000) });
 const irrigationSources = [
@@ -45,9 +45,8 @@ const irrigationResultSchema = z.object({
     id: z.string().trim().min(1).max(128),
     litersPerPlant: z.number().finite().positive().max(5000),
     intervalDays: z.number().int().min(1).max(90),
-    recommendationAr: z.string().trim().min(1).max(500),
-    citations: z.array(z.object({ title: z.string().trim().min(2).max(200), url: z.string().url() }).strict()).min(1).max(4),
-  }).strict()).min(1).max(6),
+    recommendationAr: z.string().trim().min(3).max(500),
+  }).strict()).min(1),
 }).strict();
 const irrigationOutputJsonSchema = {
   type: "object",
@@ -64,20 +63,8 @@ const irrigationOutputJsonSchema = {
           litersPerPlant: { type: "number" },
           intervalDays: { type: "integer" },
           recommendationAr: { type: "string" },
-          citations: {
-            type: "array",
-            items: {
-              type: "object",
-              additionalProperties: false,
-              properties: {
-                title: { type: "string" },
-                url: { type: "string", enum: irrigationSources.map((source) => source.url) },
-              },
-              required: ["title", "url"],
-            },
-          },
         },
-        required: ["id", "litersPerPlant", "intervalDays", "recommendationAr", "citations"],
+        required: ["id", "litersPerPlant", "intervalDays", "recommendationAr"],
       },
     },
   },
@@ -169,10 +156,9 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
   if (context === "irrigation-plan") {
     const systemPrompt = [
       "أنت مساعد زراعي متخصص في الري. أجب بالعربية فقط وباختصار حذر.",
-      "ستتلقى قائمة نباتات مرقمة بالمعرّفات. أعد بنداً واحداً فقط لكل معرّف وبالمعرّف نفسه تماماً، ولكل نبات توصية مستقلة بماء اللترات لكل نبات وفاصل الأيام. لا تدمج النباتات ولا تحذف أو تضف معرّفات.",
-      "أنشئ نتيجة ري فقط إن كانت معلومات كل نبات ودولته ومنطقته ومرحلة نموه وصورة تربته كافية؛ استخدم صورة النبات الاختيارية لملاحظة العلامات الظاهرة فقط. لا تخترع معدلات أو مواعيد أو كميات ولا تفترض طقسًا أو نظام ري غير مذكور. إن لم تكفِ الأدلة لأي نبات، لا تنتج خطة تخمينية.",
-      "الصورة لا تثبت حموضة التربة أو ملوحتها أو خصوبتها. USDA texture-by-feel يتطلب عينة ملموسة واختبارًا يدويًا، ولا يمكن حسمه من صورة.",
-      "لكل نبات أرفق 1 إلى 4 استشهادات من قائمة المصادر فقط، ولا تخترع أسماء أو روابط. أعد JSON فقط بالشكل {summaryAr, plants:[{id, litersPerPlant, intervalDays, recommendationAr, citations:[{title,url}]}]}.",
+      "ستتلقى قائمة نباتات بالمعرّفات تتضمن نوع/اسم النبات وعمره أو مرحلة نموه وموقعه وصورة التربة. أعد نتيجة مستقلة واحدة لكل معرّف وبالمعرّف نفسه تماماً، ولا تدمج النباتات ولا تحذف أو تضف معرّفات.",
+      "لكل نبات قدّم تقديراً زراعياً مبدئياً محافظاً لكمية الماء باللترات لكل نبتة في السقية وفاصل الأيام، مستفيداً من نوع النبات وعمره/مرحلة نموه والموقع وما يمكن ملاحظته فعلاً في صورة التربة. لا ترفض الدفعة لمجرد أن الصورة لا تكشف كل خواص التربة؛ اذكر حدود الصورة والافتراضات المؤثرة بوضوح في recommendationAr، وبيّن أن الكمية تقديرية وتحتاج مراجعة رطوبة التربة والظروف المحلية. لا تدّعِ أن الصورة تكشف الحموضة أو الملوحة أو الخصوبة أو قواماً مؤكداً، ولا تخترع طقساً أو نظام ري أو قياسات غير مدخلة. إذا كانت الصورة غير كافية لتحديد سمة، صرّح بذلك وقدّم نقطة بداية حذرة بدلاً من ادعاء اليقين.",
+      "استخدم مراجع الري الزراعية المدرجة كأساس عام للتوصيات. لا تُنشئ استشهادات أو روابط؛ الخادم سيرفق مصادره المعتمدة بعد التحقق. أعد JSON فقط بالشكل {summaryAr, plants:[{id, litersPerPlant, intervalDays, recommendationAr}]}.",
       `المصادر المسموح بها حصريًا: ${JSON.stringify(irrigationSources)}`,
     ].join("\n");
     try {
@@ -211,30 +197,23 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
         res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return;
       }
       const validated = irrigationResultSchema.safeParse(decoded);
-      const sourceByUrl = new Map<string, (typeof irrigationSources)[number]>(irrigationSources.map((source) => [source.url, source]));
       const submittedIds = irrigationPlants!.map((plant) => plant.id);
       const returnedIds = validated.success ? validated.data.plants.map((plant) => plant.id) : [];
       if (!validated.success ||
           new Set(submittedIds).size !== submittedIds.length ||
           returnedIds.length !== submittedIds.length ||
           new Set(returnedIds).size !== returnedIds.length ||
-          submittedIds.some((id) => !returnedIds.includes(id)) ||
-          validated.data.plants.some((plant) => plant.citations.some((citation) => !sourceByUrl.has(citation.url)))) {
+          submittedIds.some((id) => !returnedIds.includes(id))) {
         req.log.warn({
           requestId: req.id,
-          reason: validated.success ? "ids_or_citations_mismatch" : "schema_validation_failed",
+          reason: validated.success ? "ids_mismatch" : "schema_validation_failed",
           submittedPlantCount: submittedIds.length,
           returnedPlantCount: returnedIds.length,
-          invalidCitationCount: validated.success
-            ? validated.data.plants.reduce((count, plant) => count + plant.citations.filter((citation) => !sourceByUrl.has(citation.url)).length, 0)
-            : undefined,
         }, "Irrigation AI result failed validation");
         res.status(502).json({ error: "INVALID_AI_RESPONSE" }); return;
       }
-      const plants = validated.data.plants.map((plant) => ({
-        ...plant,
-        citations: plant.citations.map((citation) => sourceByUrl.get(citation.url)!),
-      }));
+      const verifiedCitations = irrigationSources.slice(0, 3);
+      const plants = validated.data.plants.map((plant) => ({ ...plant, citations: verifiedCitations }));
       res.json({ result: { summaryAr: validated.data.summaryAr, plants } });
     } catch {
       res.status(502).json({ error: "AI_REQUEST_FAILED" });

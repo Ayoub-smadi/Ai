@@ -62,19 +62,34 @@ export function advancePlantAfterWatering(plan: IrrigationActivePlan, plantId: s
   };
 }
 
-/** Build a plan only after the user confirms they will water today; reminders start after each verified interval. */
-export function createIrrigationPlanAfterWateringToday(input: {
+/** Resolve a selected local first-watering date and reminder time. */
+export function scheduleFirstWaterAt(startDate: string, reminderTime: string): string | null {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
+  const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(reminderTime);
+  if (!dateMatch || !timeMatch) return null;
+  const [, yearText, monthText, dayText] = dateMatch;
+  const [, hourText, minuteText] = timeMatch;
+  const year = Number(yearText), month = Number(monthText), day = Number(dayText);
+  const due = new Date(year, month - 1, day, Number(hourText), Number(minuteText), 0, 0);
+  if (due.getFullYear() !== year || due.getMonth() !== month - 1 || due.getDate() !== day) return null;
+  return due.toISOString();
+}
+
+/** Build a plan from a user-selected initial watering appointment. */
+export function createIrrigationPlanForFirstWatering(input: {
   id: string;
   summaryAr: string;
+  firstWaterAt: string;
   reminderTime: string;
   notificationsEnabled: boolean;
   plants: VerifiedIrrigationPlant[];
   now?: Date;
 }): IrrigationActivePlan {
   const now = input.now ?? new Date();
+  const firstWater = new Date(input.firstWaterAt);
   const timeIsValid = /^([01]\d|2[0-3]):[0-5]\d$/.test(input.reminderTime);
-  if (!Number.isFinite(now.getTime()) || !input.id.trim() || input.summaryAr.trim().length < 8
-    || !timeIsValid || input.plants.length < 1) {
+  if (!Number.isFinite(now.getTime()) || !Number.isFinite(firstWater.getTime()) || firstWater.getTime() <= now.getTime()
+    || !input.id.trim() || input.summaryAr.trim().length < 8 || !timeIsValid || input.plants.length < 1) {
     throw new Error('Invalid verified irrigation plan input.');
   }
   const ids = new Set<string>();
@@ -89,17 +104,16 @@ export function createIrrigationPlanAfterWateringToday(input: {
     }
     ids.add(plant.id);
   }
-  const plannedWaterAt = now.toISOString();
   return {
     id: input.id,
     summaryAr: input.summaryAr,
-    activatedAt: plannedWaterAt,
-    firstWaterAt: plannedWaterAt,
+    activatedAt: now.toISOString(),
+    firstWaterAt: firstWater.toISOString(),
     reminderTime: input.reminderTime,
     notificationsEnabled: input.notificationsEnabled,
     plants: input.plants.map((plant) => ({
       ...plant,
-      nextWaterAt: scheduleNextWaterAt(now, plant.intervalDays, input.reminderTime),
+      nextWaterAt: firstWater.toISOString(),
       lastNotifiedFor: null,
       lastWateredAt: null,
     })),

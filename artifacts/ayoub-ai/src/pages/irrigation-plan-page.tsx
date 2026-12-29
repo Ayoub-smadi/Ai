@@ -5,7 +5,7 @@ import { getGuestId } from '@/lib/guest-identity';
 import { getCurrentAccessToken } from '@/lib/supabase';
 import { fetchAiEntitlements, type AiEntitlementStatus } from '@/lib/ai-entitlements';
 import SubscriptionPaywall from '@/components/subscription-paywall';
-import { createIrrigationPlanAfterWateringToday, getActiveIrrigationPlan, IRRIGATION_ALLOWED_SOURCE_URLS, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
+import { createIrrigationPlanForFirstWatering, getActiveIrrigationPlan, IRRIGATION_ALLOWED_SOURCE_URLS, scheduleFirstWaterAt, setActiveIrrigationPlan, type IrrigationActivePlan, type IrrigationCitation } from '@/lib/irrigation-plan';
 import './irrigation-plan-page.css';
 
 const MAX_IMAGE_RAW_BYTES = 15 * 1024 * 1024;
@@ -84,6 +84,17 @@ function validBatchResult(value: unknown, expectedIds: string[]): value is Irrig
   }
   return ids.size === expectedIds.length;
 }
+function localDateString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+function defaultFirstWaterDate(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return localDateString(date);
+}
 function makeId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `plant-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
@@ -93,8 +104,8 @@ function imageLabel(kind: ImageKind, fileName: string) {
 function errorText(code: string) {
   if (code === 'SUBSCRIPTION_REQUIRED' || code === '402') return 'تحليل AI لخطة الري يتطلب الاشتراك.';
   if (code === 'AI_NOT_CONFIGURED' || code === 'AI_VISION_UNAVAILABLE') return 'تحليل الصور غير متاح حاليًا في تكامل AI المرتبط. لن نعرض خطة تخمينية.';
-  if (code === 'INVALID_AI_RESPONSE') return 'لم تصل نتيجة موثقة وصالحة لكل النباتات؛ لم يتم إنشاء خطة أو جدول.';
-  return 'تعذر الحصول على تحليل زراعي موثّق لكل النباتات. لم يتم إنشاء خطة أو جدول ري.';
+  if (code === 'INVALID_AI_RESPONSE') return 'لم يكتمل تحليل كل النباتات. تأكد من كتابة نوع النبات وعمره أو مرحلة نموه بوضوح، ثم أعد المحاولة؛ لن تُحفظ خطة ناقصة.';
+  return 'تعذر إكمال تحليل الري الآن. تحقق من الصور والاتصال، ثم أعد المحاولة؛ لم تُنشأ خطة ناقصة.';
 }
 export default function IrrigationPlanPage() {
   const account = getCurrentAccount();
@@ -117,6 +128,7 @@ export default function IrrigationPlanPage() {
   const [activating, setActivating] = useState(false);
   const [result, setResult] = useState<IrrigationResult | null>(null);
   const [reminderTime, setReminderTime] = useState('08:00');
+  const [firstWaterDate, setFirstWaterDate] = useState(defaultFirstWaterDate);
   const [activationMessage, setActivationMessage] = useState('');
   const [activePlan, setActivePlan] = useState<IrrigationActivePlan | null>(() => getActiveIrrigationPlan());
 
@@ -166,7 +178,7 @@ export default function IrrigationPlanPage() {
         body: JSON.stringify({
           ...(account ? { accountId: account.id } : { guestId }),
           context: 'irrigation-plan',
-          message: `حلل خطة الري الموثقة لعدد ${drafts.length} نباتات حسب الدولة والمنطقة ومرحلة النمو المدخلة. أعد نتيجة مستقلة لكل معرّف مرفق.`,
+          message: `حلل نوع كل نبات وعمره أو مرحلة نموه وصورة التربة لتقدير كمية الماء والفاصل لكل نبتة. عدد النباتات: ${drafts.length}. أعد بندًا لكل معرّف مرفق.`,
           irrigationPlants: drafts.map(({ id, plantName: name, country: countryName, region: area, stage: growthStage, soilImageDataUrl, plantImageDataUrl }) => ({
             id, plantName: name, country: countryName, region: area, stage: growthStage, soilImageDataUrl,
             ...(plantImageDataUrl ? { plantImageDataUrl } : {}),
@@ -190,6 +202,11 @@ export default function IrrigationPlanPage() {
       setError('لا يمكن تفعيل التذكيرات قبل اكتمال نتيجة موثقة وصالحة لكل النباتات. أعد التحليل بعد التحقق من المدخلات.');
       return;
     }
+    const firstWaterAt = scheduleFirstWaterAt(firstWaterDate, reminderTime);
+    if (!firstWaterAt || new Date(firstWaterAt).getTime() <= Date.now()) {
+      setError('اختار تاريخ ووقتًا مستقبليًا لأول سقاية؛ لا يمكن جدولة تنبيه بموعد مضى.');
+      return;
+    }
     setActivating(true); setError(''); setActivationMessage('');
     let notificationsEnabled = false;
     try {
@@ -200,8 +217,8 @@ export default function IrrigationPlanPage() {
     } catch { notificationsEnabled = false; }
     try {
       const now = new Date();
-      const plan = createIrrigationPlanAfterWateringToday({
-        id: makeId(), summaryAr: result.summaryAr, reminderTime, notificationsEnabled, now,
+      const plan = createIrrigationPlanForFirstWatering({
+        id: makeId(), summaryAr: result.summaryAr, firstWaterAt, reminderTime, notificationsEnabled, now,
         plants: drafts.map((draft) => {
           const analysis = result.plants.find((item) => item.id === draft.id)!;
           return {
@@ -213,8 +230,8 @@ export default function IrrigationPlanPage() {
       });
       setActiveIrrigationPlan(plan);
       setActivePlan(plan);
-      const nextDates = plan.plants.map((plant) => `${plant.plantName}: ${new Intl.DateTimeFormat('ar', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(plant.nextWaterAt))}`).join('؛ ');
-      setActivationMessage(`${notificationsEnabled ? 'تم حفظ الخطة وتفعيل إشعارات المتصفح.' : 'تم حفظ الخطة، لكن إشعارات المتصفح غير مفعّلة.'} سجلنا أنك ستسقي اليوم؛ الموعد القادم حسب نتيجة التحليل: ${nextDates}`);
+      const firstDateLabel = new Intl.DateTimeFormat('ar', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(plan.firstWaterAt!));
+      setActivationMessage(`${notificationsEnabled ? 'تم حفظ الخطة وتفعيل إشعارات المتصفح.' : 'تم حفظ الخطة، لكن إشعارات المتصفح غير مفعّلة.'} أول موعد سقاية: ${firstDateLabel}. بعد تسجيل السقي لكل نبتة، يُحسب موعدها التالي وفق الفاصل الذي أوصى به التحليل.`);
     } catch {
       setError('تعذر حفظ الخطة في ملفك؛ لم يتم تأكيد تفعيلها.');
     } finally { setActivating(false); }
@@ -225,7 +242,7 @@ export default function IrrigationPlanPage() {
       <div className="irrigation-hero-copy">
         <span className="irrigation-kicker"><Sparkles size={15}/> خطة متعددة النباتات بتحليل موثّق</span>
         <h1>خطة ري <span>مبنية على AI</span></h1>
-        <p>أضف نباتاتك أولًا، ثم حلّل الدفعة عبر AI. لا ننشئ كميات أو مواعيد محلية أو بديلة.</p>
+        <p>أضف نباتاتك أولًا، ثم حلّل الدفعة عبر AI. الكميات والفواصل تقديرات أولية من بيانات كل نبتة وصورة تربتها؛ اختر موعد أول سقاية بعد مراجعة النتيجة.</p>
         <div className="irrigation-proof"><span><Droplets size={15}/> كمية لكل نبتة</span><span><Leaf size={15}/> مراجع زراعية</span></div>
       </div>
       <div className="irrigation-watermark"><img src="/watering-can.png" alt="إبريق ري"/></div>
@@ -237,7 +254,7 @@ export default function IrrigationPlanPage() {
           <label>اسم النبات<input disabled={busy} value={plantName} onChange={(event) => setPlantName(event.target.value)} placeholder="اكتب اسم النبات أو الصنف" required /></label>
           <label>الدولة<input disabled={busy} value={country} onChange={(event) => setCountry(event.target.value)} placeholder="اكتب الدولة" required /></label>
           <label>المنطقة<input disabled={busy} value={region} onChange={(event) => setRegion(event.target.value)} placeholder="اختياري" /></label>
-          <label>مرحلة النمو<input disabled={busy} value={stage} onChange={(event) => setStage(event.target.value)} placeholder="مثال: شجرة مثمرة بعمر ٣ سنوات" required /></label>
+          <label>عمر النبتة / مرحلة النمو<input disabled={busy} value={stage} onChange={(event) => setStage(event.target.value)} placeholder="مثال: شتلة عمرها ٦ أشهر أو شجرة عمرها ٣ سنوات" required /></label>
         </div>
         <div className="irrigation-uploads">
           <label className="irrigation-upload">
@@ -267,7 +284,7 @@ export default function IrrigationPlanPage() {
     <section className="irrigation-results">
       <header><div><span className="irrigation-kicker">الخطوة 02</span><h2>النباتات المضافة <b>{drafts.length}</b></h2></div></header>
       {!drafts.length ? <div className="irrigation-empty"><Leaf size={26}/><strong>لم تضف نباتات بعد</strong><span>أضف كل نبات وصورة تربته قبل بدء التحليل.</span></div> : <>
-          <div className="irrigation-table-wrap"><table className="irrigation-queue-table"><thead><tr><th>النبات / الصنف</th><th>مرحلة النمو</th><th>صور التحليل</th><th>إجراء</th></tr></thead><tbody>{drafts.map((item) => <tr key={item.id}><td><strong>{item.plantName}</strong><small>{item.country}{item.region ? ` · ${item.region}` : ''}</small></td><td>{item.stage}</td><td><div className="irrigation-queue-photos"><span><img src={item.soilImageDataUrl} alt="التربة"/> تربة</span>{item.plantImageDataUrl && <span><img src={item.plantImageDataUrl} alt="النبتة"/> نبتة</span>}</div></td><td><button className="irrigation-remove" type="button" disabled={busy} onClick={() => removePlant(item.id)} aria-label={`حذف ${item.plantName}`}><Trash2 size={15}/> حذف</button></td></tr>)}</tbody></table></div>
+          <div className="irrigation-table-wrap"><table className="irrigation-queue-table"><thead><tr><th>النبات / الصنف</th><th>العمر / مرحلة النمو</th><th>صور التحليل</th><th>إجراء</th></tr></thead><tbody>{drafts.map((item) => <tr key={item.id}><td><strong>{item.plantName}</strong><small>{item.country}{item.region ? ` · ${item.region}` : ''}</small></td><td>{item.stage}</td><td><div className="irrigation-queue-photos"><span><img src={item.soilImageDataUrl} alt="التربة"/> تربة</span>{item.plantImageDataUrl && <span><img src={item.plantImageDataUrl} alt="النبتة"/> نبتة</span>}</div></td><td><button className="irrigation-remove" type="button" disabled={busy} onClick={() => removePlant(item.id)} aria-label={`حذف ${item.plantName}`}><Trash2 size={15}/> حذف</button></td></tr>)}</tbody></table></div>
         <div className="irrigation-ai">
           <div><strong>الخطوة 03 · تحليل جميع النباتات</strong><p>يُعرض التحليل فقط إذا أعاد AI نتيجة صالحة موثقة لكل عنصر في الدفعة.</p></div>
           <button type="button" onClick={() => void analyze()} disabled={busy || !drafts.length}>{busy ? 'جارٍ تحليل الدفعة عبر AI…' : 'تحليل صور الري عبر AI'} <Sparkles size={15}/></button>
@@ -276,7 +293,7 @@ export default function IrrigationPlanPage() {
     </section>
 
     {result && <section className="irrigation-results irrigation-ai-results">
-      <header><div><span className="irrigation-kicker">نتيجة موثّقة من AI</span><h2>كمية الري وموعده لكل نبتة</h2></div></header>
+      <header><div><span className="irrigation-kicker">تقدير AI مدعوم بمراجع زراعية</span><h2>كمية الري والفاصل لكل نبتة</h2></div></header>
       <div className="irrigation-ai-note"><strong>{result.summaryAr}</strong></div>
       <div className="irrigation-cards">{result.plants.map((analysis) => {
         const plant = drafts.find((item) => item.id === analysis.id)!;
@@ -290,9 +307,9 @@ export default function IrrigationPlanPage() {
         </article>;
       })}</div>
       <div className="irrigation-activate">
-        <div className="irrigation-first-water-today"><strong>السقية الأولى: اليوم</strong><span>سيُحسب موعد السقية التالية من فاصل الري الموثق لكل نبتة.</span></div>
-        <label>وقت التنبيه في موعد الري القادم<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
-        <button className="irrigation-activate-button" type="button" disabled={activating || !validBatchResult(result, drafts.map((item) => item.id))} onClick={() => void activatePlan()}>{activating ? 'جارٍ حفظ الخطة…' : 'سأسقي اليوم — احسب الموعد التالي وفعّل التنبيه'} <Check size={16}/></button>
+        <label>تاريخ أول سقاية<input type="date" min={localDateString(new Date())} value={firstWaterDate} onChange={(event) => setFirstWaterDate(event.target.value)} required /></label>
+        <label>وقت التنبيه<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} required /></label>
+        <button className="irrigation-activate-button" type="button" disabled={activating || !validBatchResult(result, drafts.map((item) => item.id))} onClick={() => void activatePlan()}>{activating ? 'جارٍ حفظ الخطة…' : 'اعتمد موعد أول سقاية وفعّل التذكيرات'} <Check size={16}/></button>
       </div>
       <p className="irrigation-reminder-note">إشعارات المتصفح تعمل عند فتح الموقع ومنح الإذن فقط. إذا أُغلق الموقع فلن يصل تنبيه خلفي؛ تبقى مواعيد الري محفوظة في ملفك.</p>
       {activationMessage && <div className="irrigation-notice" role="status">{activationMessage} {activePlan && <a href="/account">افتح ملفك الشخصي <ArrowLeft size={13}/></a>}</div>}

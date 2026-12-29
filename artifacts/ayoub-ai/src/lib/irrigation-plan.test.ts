@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { advancePlantAfterWatering, createIrrigationPlanAfterWateringToday, type VerifiedIrrigationPlant } from './irrigation-plan';
+import { advancePlantAfterWatering, createIrrigationPlanForFirstWatering, type VerifiedIrrigationPlant } from './irrigation-plan';
 
 const plant: VerifiedIrrigationPlant = {
   id: 'plant-1',
@@ -16,35 +16,29 @@ const plant: VerifiedIrrigationPlant = {
 const secondPlant: VerifiedIrrigationPlant = { ...plant, id: 'plant-2', plantName: 'ليمون', intervalDays: 5 };
 
 describe('irrigation plan scheduling', () => {
-  it('uses today as the initial watering anchor and schedules the next reminder after the plant interval', () => {
+  it('uses the selected first watering appointment as the initial reminder for each plant', () => {
     const now = new Date(2026, 4, 17, 12, 34, 0, 0);
-    const plan = createIrrigationPlanAfterWateringToday({
+    const firstWaterAt = new Date(2026, 4, 20, 8, 15, 0, 0).toISOString();
+    const plan = createIrrigationPlanForFirstWatering({
       id: 'plan-1',
       summaryAr: 'ملخص نتيجة ري موثقة.',
+      firstWaterAt,
       reminderTime: '08:15',
       notificationsEnabled: false,
       plants: [plant, secondPlant],
       now,
     });
-    const next = new Date(plan.plants[0].nextWaterAt);
-    const secondNext = new Date(plan.plants[1].nextWaterAt);
-
-    assert.equal(plan.firstWaterAt, now.toISOString());
+    assert.equal(plan.firstWaterAt, firstWaterAt);
+    assert.equal(plan.activatedAt, now.toISOString());
     assert.equal(plan.plants[0].lastWateredAt, null);
-    assert.equal(next.getFullYear(), now.getFullYear());
-    assert.equal(next.getMonth(), now.getMonth());
-    assert.equal(next.getDate(), now.getDate() + plant.intervalDays);
-    assert.equal(next.getHours(), 8);
-    assert.equal(next.getMinutes(), 15);
-    assert.equal(secondNext.getDate(), now.getDate() + secondPlant.intervalDays);
-    assert.equal(secondNext.getHours(), 8);
-    assert.equal(secondNext.getMinutes(), 15);
+    assert.equal(plan.plants[0].nextWaterAt, firstWaterAt);
+    assert.equal(plan.plants[1].nextWaterAt, firstWaterAt);
   });
 
   it('recalculates only the watered plant from the actual watering time', () => {
     const initial = new Date(2026, 4, 17, 12, 34, 0, 0);
-    const plan = createIrrigationPlanAfterWateringToday({
-      id: 'plan-2', summaryAr: 'ملخص نتيجة ري موثقة.', reminderTime: '07:30',
+    const plan = createIrrigationPlanForFirstWatering({
+      id: 'plan-2', summaryAr: 'ملخص نتيجة ري موثقة.', firstWaterAt: new Date(2026, 4, 18, 7, 30).toISOString(), reminderTime: '07:30',
       notificationsEnabled: false, plants: [plant], now: initial,
     });
     const wateredAt = new Date(2026, 4, 18, 16, 5, 0, 0);
@@ -58,9 +52,16 @@ describe('irrigation plan scheduling', () => {
   });
 
   it('rejects an invalid interval rather than creating a reminder schedule', () => {
-    assert.throws(() => createIrrigationPlanAfterWateringToday({
-      id: 'plan-3', summaryAr: 'ملخص نتيجة ري موثقة.', reminderTime: '08:00',
+    assert.throws(() => createIrrigationPlanForFirstWatering({
+      id: 'plan-3', summaryAr: 'ملخص نتيجة ري موثقة.', firstWaterAt: new Date(2026, 4, 20, 8, 0).toISOString(), reminderTime: '08:00',
       notificationsEnabled: false, plants: [{ ...plant, intervalDays: 0 }],
+    }));
+  });
+
+  it('rejects an initial appointment in the past', () => {
+    assert.throws(() => createIrrigationPlanForFirstWatering({
+      id: 'plan-past', summaryAr: 'ملخص نتيجة ري موثقة.', firstWaterAt: new Date(2026, 4, 16, 8, 0).toISOString(),
+      reminderTime: '08:00', notificationsEnabled: false, plants: [plant], now: new Date(2026, 4, 17),
     }));
   });
 });
