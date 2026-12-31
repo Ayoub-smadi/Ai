@@ -136,7 +136,7 @@ function imageLabel(kind: ImageKind, fileName: string) {
 function errorText(code: string) {
   if (code === 'SUBSCRIPTION_REQUIRED' || code === '402') return 'تحليل AI لخطة الري يتطلب الاشتراك.';
   if (code === 'AI_NOT_CONFIGURED' || code === 'AI_VISION_UNAVAILABLE') return 'تحليل الصور غير متاح حاليًا في تكامل AI المرتبط. لن نعرض خطة تخمينية.';
-  if (code === 'INVALID_AI_RESPONSE') return 'لم يكتمل تحليل كل النباتات. تأكد من كتابة نوع النبات وعمره أو مرحلة نموه بوضوح، ثم أعد المحاولة؛ لن تُحفظ خطة ناقصة.';
+  if (code === 'INVALID_AI_RESPONSE') return 'لم يكتمل تحليل كل النباتات. تأكد من كتابة نوع النبات بوضوح، ثم أعد المحاولة؛ لن تُحفظ خطة ناقصة.';
   return 'تعذر إكمال تحليل الري الآن. تحقق من الصور والاتصال، ثم أعد المحاولة؛ لم تُنشأ خطة ناقصة.';
 }
 export default function IrrigationPlanPage() {
@@ -148,7 +148,6 @@ export default function IrrigationPlanPage() {
   const [plantName, setPlantName] = useState(() => new URLSearchParams(window.location.search).get('plantName') || '');
   const [country, setCountry] = useState('');
   const [region, setRegion] = useState('');
-  const [stage, setStage] = useState('');
   const [factorDraft, setFactorDraft] = useState<FactorDraft>(emptyFactors);
   const [soilImage, setSoilImage] = useState('');
   const [soilFileName, setSoilFileName] = useState('');
@@ -183,7 +182,6 @@ export default function IrrigationPlanPage() {
     setActivationMessage('');
     if (!plantName.trim()) { setError('اكتب اسم النبات قبل إضافته.'); return; }
     if (!country.trim()) { setError('اكتب الدولة حتى يكون التحليل مرتبطًا بالموقع.'); return; }
-    if (!stage.trim()) { setError('اكتب مرحلة نمو النبات قبل إضافته.'); return; }
     if (!soilImage) { setError('ارفع صورة التربة لهذا النبات أولًا.'); return; }
     if (!plantImage) { setError('ارفع صورة النبتة لهذا النبات حتى يعتمد التحليل على الصورتين.'); return; }
     if (factorFields.some(({ key }) => !factorDraft[key].trim()) || !factorDraft.soilMoisturePercent.trim()) { setError('أدخل عوامل النبات والتربة والطقس ونظام الري قبل إضافة النبتة.'); return; }
@@ -191,7 +189,7 @@ export default function IrrigationPlanPage() {
     if (!Number.isFinite(soilMoisturePercent) || soilMoisturePercent < 0 || soilMoisturePercent > 100) { setError('أدخل رطوبة تربة حالية بين 0 و100%.'); return; }
     const factors = { ...factorDraft, soilMoisturePercent } as IrrigationFactors;
     const item: DraftPlant = {
-      id: makeId(), plantName: plantName.trim(), country: country.trim(), region: region.trim(), stage: stage.trim(),
+      id: makeId(), plantName: plantName.trim(), country: country.trim(), region: region.trim(), stage: '',
       soilImageDataUrl: soilImage, ...(plantImage ? { plantImageDataUrl: plantImage } : {}),
       soilFileName, plantFileName, factors,
     };
@@ -294,7 +292,6 @@ export default function IrrigationPlanPage() {
           <label>اسم النبات<input disabled={busy} value={plantName} onChange={(event) => setPlantName(event.target.value)} placeholder="اكتب اسم النبات أو الصنف" required /></label>
           <label>الدولة<input disabled={busy} value={country} onChange={(event) => setCountry(event.target.value)} placeholder="اكتب الدولة" required /></label>
           <label>المنطقة<input disabled={busy} value={region} onChange={(event) => setRegion(event.target.value)} placeholder="اختياري" /></label>
-          <label>عمر النبتة / مرحلة النمو<input disabled={busy} value={stage} onChange={(event) => setStage(event.target.value)} placeholder="مثال: شتلة عمرها ٦ أشهر أو شجرة عمرها ٣ سنوات" required /></label>
         </div>
         <div className="irrigation-factors"><div><strong>العوامل التي تحدد كمية الري</strong><p>أدخل معلومات العامل لكل نبتة؛ لا تعتمد النتيجة على الصورة وحدها.</p></div><div className="irrigation-factor-grid">{factorFields.map(({ key, label, placeholder }) => <label key={key}>{label}<input disabled={busy} value={factorDraft[key]} onChange={(event) => setFactorDraft((current) => ({ ...current, [key]: event.target.value }))} placeholder={placeholder} required /></label>)}<label>رطوبة التربة الحالية (%)<input type="number" min="0" max="100" step="0.1" disabled={busy} value={factorDraft.soilMoisturePercent} onChange={(event) => setFactorDraft((current) => ({ ...current, soilMoisturePercent: event.target.value }))} placeholder="قياس ميداني من 0 إلى 100" required /></label></div><p className="irrigation-factor-note">تؤثر هذه العوامل في كمية الري: نوع النبات وصنفه، مكانه، عمره وحجمه، الشهر والطقس، رطوبة التربة، نوع التربة، حالته الصحية، مرحلة نموه، ونظام الري.</p></div>
         <div className="irrigation-uploads">
@@ -325,7 +322,7 @@ export default function IrrigationPlanPage() {
     <section className="irrigation-results">
       <header><div><span className="irrigation-kicker">الخطوة 02</span><h2>النباتات المضافة <b>{drafts.length}</b></h2></div></header>
       {!drafts.length ? <div className="irrigation-empty"><Leaf size={26}/><strong>لم تضف نباتات بعد</strong><span>أضف كل نبات وصورة تربته قبل بدء التحليل.</span></div> : <>
-          <div className="irrigation-table-wrap"><table className="irrigation-queue-table"><thead><tr><th>النبات / الصنف</th><th>العمر / مرحلة النمو</th><th>صور التحليل</th><th>إجراء</th></tr></thead><tbody>{drafts.map((item) => <tr key={item.id}><td><strong>{item.plantName}</strong><small>{item.country}{item.region ? ` · ${item.region}` : ''}</small></td><td>{item.stage}</td><td><div className="irrigation-queue-photos"><span><img src={item.soilImageDataUrl} alt="التربة"/> تربة</span>{item.plantImageDataUrl && <span><img src={item.plantImageDataUrl} alt="النبتة"/> نبتة</span>}</div></td><td><button className="irrigation-remove" type="button" disabled={busy} onClick={() => removePlant(item.id)} aria-label={`حذف ${item.plantName}`}><Trash2 size={15}/> حذف</button></td></tr>)}</tbody></table></div>
+          <div className="irrigation-table-wrap"><table className="irrigation-queue-table"><thead><tr><th>النبات / الصنف</th><th>صور التحليل</th><th>إجراء</th></tr></thead><tbody>{drafts.map((item) => <tr key={item.id}><td><strong>{item.plantName}</strong><small>{item.country}{item.region ? ` · ${item.region}` : ''}</small></td><td><div className="irrigation-queue-photos"><span><img src={item.soilImageDataUrl} alt="التربة"/> تربة</span>{item.plantImageDataUrl && <span><img src={item.plantImageDataUrl} alt="النبتة"/> نبتة</span>}</div></td><td><button className="irrigation-remove" type="button" disabled={busy} onClick={() => removePlant(item.id)} aria-label={`حذف ${item.plantName}`}><Trash2 size={15}/> حذف</button></td></tr>)}</tbody></table></div>
         <div className="irrigation-ai">
           <div><strong>الخطوة 03 · تحليل جميع النباتات</strong><p>AI يقدّم ملاحظات نوعية فقط؛ الأرقام تُحسب حتميًا من القياسات المدخلة لكل نبتة.</p></div>
           <button type="button" onClick={() => void analyze()} disabled={busy || !drafts.length}>{busy ? 'جارٍ تحليل الدفعة عبر AI…' : 'تحليل صور الري عبر AI'} <Sparkles size={15}/></button>
