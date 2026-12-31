@@ -17,7 +17,6 @@ type IrrigationFactors = {
   plantAge: string;
   plantSize: string;
   seasonMonth: string;
-  weatherConditions: string;
   soilMoisturePercent: number;
   soilType: string;
   healthStatus: string;
@@ -25,14 +24,13 @@ type IrrigationFactors = {
   irrigationSystem: string;
 };
 type FactorDraft = Omit<IrrigationFactors, 'soilMoisturePercent'> & { soilMoisturePercent: string };
-const emptyFactors: FactorDraft = { locationType: '', cultivar: '', plantAge: '', plantSize: '', seasonMonth: '', weatherConditions: '', soilMoisturePercent: '', soilType: '', healthStatus: '', growthStage: '', irrigationSystem: '' };
+const emptyFactors: FactorDraft = { locationType: '', cultivar: '', plantAge: '', plantSize: '', seasonMonth: '', soilMoisturePercent: '', soilType: '', healthStatus: '', growthStage: '', irrigationSystem: '' };
 const factorFields: { key: Exclude<keyof FactorDraft, 'soilMoisturePercent'>; label: string; placeholder: string }[] = [
   { key: 'locationType', label: 'مكان النبات', placeholder: 'داخلي أو خارجي' },
   { key: 'cultivar', label: 'الاسم والصنف', placeholder: 'مثال: ليمون ماير' },
   { key: 'plantAge', label: 'عمر النبات', placeholder: 'مثال: 3 سنوات' },
   { key: 'plantSize', label: 'حجم النبات', placeholder: 'ارتفاع/حجم التاج/انتشار الجذور' },
   { key: 'seasonMonth', label: 'الشهر والفصل', placeholder: 'مثال: تموز، صيف' },
-  { key: 'weatherConditions', label: 'الظروف الجوية', placeholder: 'حرارة، رطوبة، رياح، شمس' },
   { key: 'soilType', label: 'نوع التربة', placeholder: 'رملية، طينية، طميية...' },
   { key: 'healthStatus', label: 'الحالة الصحية', placeholder: 'سليم أو أعراض ظاهرة' },
   { key: 'growthStage', label: 'مرحلة النمو', placeholder: 'إزهار، إثمار، خضري، سكون' },
@@ -145,6 +143,8 @@ export default function IrrigationPlanPage() {
   const [entitlement, setEntitlement] = useState<AiEntitlementStatus | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
   useEffect(() => { const controller = new AbortController(); fetchAiEntitlements(account?.id || guestId, controller.signal, !account).then(setEntitlement).catch(() => undefined); return () => controller.abort(); }, [account?.id, guestId]);
+  const [plantName, setPlantName] = useState(() => new URLSearchParams(window.location.search).get('plantName') || '');
+  const [location, setLocation] = useState('');
   const [factorDraft, setFactorDraft] = useState<FactorDraft>(emptyFactors);
   const [soilImage, setSoilImage] = useState('');
   const [soilFileName, setSoilFileName] = useState('');
@@ -177,18 +177,21 @@ export default function IrrigationPlanPage() {
     event.preventDefault();
     setError('');
     setActivationMessage('');
+    if (!plantName.trim()) { setError('اكتب اسم النبات قبل إضافته.'); return; }
+    if (!location.trim()) { setError('اكتب موقع النبات حتى يكون التحليل مرتبطًا بالموقع.'); return; }
     if (!soilImage) { setError('ارفع صورة التربة لهذا النبات أولًا.'); return; }
     if (!plantImage) { setError('ارفع صورة النبتة لهذا النبات حتى يعتمد التحليل على الصورتين.'); return; }
-    if (factorFields.some(({ key }) => !factorDraft[key].trim()) || !factorDraft.soilMoisturePercent.trim()) { setError('أدخل عوامل النبات والتربة والطقس ونظام الري قبل إضافة النبتة.'); return; }
+    if (factorFields.some(({ key }) => !factorDraft[key].trim()) || !factorDraft.soilMoisturePercent.trim()) { setError('أدخل عوامل النبات والتربة ونظام الري قبل إضافة النبتة.'); return; }
     const soilMoisturePercent = Number(factorDraft.soilMoisturePercent);
     if (!Number.isFinite(soilMoisturePercent) || soilMoisturePercent < 0 || soilMoisturePercent > 100) { setError('أدخل رطوبة تربة حالية بين 0 و100%.'); return; }
     const factors = { ...factorDraft, soilMoisturePercent } as IrrigationFactors;
     const item: DraftPlant = {
-      id: makeId(), plantName: factors.cultivar.trim(), country: '', region: '', stage: '',
+      id: makeId(), plantName: plantName.trim(), country: location.trim(), region: '', stage: '',
       soilImageDataUrl: soilImage, ...(plantImage ? { plantImageDataUrl: plantImage } : {}),
       soilFileName, plantFileName, factors,
     };
     setDrafts((current) => [...current, item]);
+    setPlantName(''); setLocation('');
     setSoilImage(''); setSoilFileName('');
     setPlantImage(''); setPlantFileName('');
     setFactorDraft(emptyFactors);
@@ -274,7 +277,7 @@ export default function IrrigationPlanPage() {
       <div className="irrigation-hero-copy">
         <span className="irrigation-kicker"><Sparkles size={15}/> خطة متعددة النباتات بتحليل موثّق</span>
         <h1>خطة ري <span>مبنية على AI</span></h1>
-        <p>أدخل عوامل النبات والتربة والطقس ونظام الري، وأرفق صور التربة والنبتة؛ تعتمد كمية الري والفاصل على هذه البيانات مجتمعة.</p>
+        <p>أدخل عوامل النبات والتربة ونظام الري، وأرفق صور التربة والنبتة؛ تعتمد كمية الري والفاصل على هذه البيانات مجتمعة.</p>
         <div className="irrigation-proof"><span><Droplets size={15}/> كمية لكل نبتة</span><span><Leaf size={15}/> مراجع زراعية</span></div>
       </div>
       <div className="irrigation-watermark"><img src="/watering-can.png" alt="إبريق ري"/></div>
@@ -282,7 +285,11 @@ export default function IrrigationPlanPage() {
     <div className="irrigation-layout">
       <form className="irrigation-builder" onSubmit={addPlant}>
         <div className="irrigation-section-title"><span>01</span><div><h2>أضف نبتة إلى الخطة</h2><p>أضف النباتات التي تريدها، ثم حلّلها كلها دفعة واحدة.</p></div></div>
-        <div className="irrigation-factors"><div><strong>العوامل التي تحدد كمية الري</strong><p>أدخل معلومات العامل لكل نبتة؛ لا تعتمد النتيجة على الصورة وحدها.</p></div><div className="irrigation-factor-grid">{factorFields.map(({ key, label, placeholder }) => <label key={key}>{label}<input disabled={busy} value={factorDraft[key]} onChange={(event) => setFactorDraft((current) => ({ ...current, [key]: event.target.value }))} placeholder={placeholder} required /></label>)}<label>رطوبة التربة الحالية (%)<input type="number" min="0" max="100" step="0.1" disabled={busy} value={factorDraft.soilMoisturePercent} onChange={(event) => setFactorDraft((current) => ({ ...current, soilMoisturePercent: event.target.value }))} placeholder="قياس ميداني من 0 إلى 100" required /></label></div><p className="irrigation-factor-note">تؤثر هذه العوامل في كمية الري: نوع النبات وصنفه، مكانه، عمره وحجمه، الشهر والطقس، رطوبة التربة، نوع التربة، حالته الصحية، مرحلة نموه، ونظام الري.</p></div>
+        <div className="irrigation-form-grid">
+          <label>اسم النبات<input disabled={busy} value={plantName} onChange={(event) => setPlantName(event.target.value)} placeholder="اكتب اسم النبات أو الصنف" required /></label>
+          <label>الموقع<input disabled={busy} value={location} onChange={(event) => setLocation(event.target.value)} placeholder="اكتب موقع النبات" required /></label>
+        </div>
+        <div className="irrigation-factors"><div><strong>العوامل التي تحدد كمية الري</strong><p>أدخل معلومات العامل لكل نبتة؛ لا تعتمد النتيجة على الصورة وحدها.</p></div><div className="irrigation-factor-grid">{factorFields.map(({ key, label, placeholder }) => <label key={key}>{label}<input disabled={busy} value={factorDraft[key]} onChange={(event) => setFactorDraft((current) => ({ ...current, [key]: event.target.value }))} placeholder={placeholder} required /></label>)}<label>رطوبة التربة الحالية (%)<input type="number" min="0" max="100" step="0.1" disabled={busy} value={factorDraft.soilMoisturePercent} onChange={(event) => setFactorDraft((current) => ({ ...current, soilMoisturePercent: event.target.value }))} placeholder="قياس ميداني من 0 إلى 100" required /></label></div><p className="irrigation-factor-note">تؤثر هذه العوامل في كمية الري: نوع النبات وصنفه، مكانه، عمره وحجمه، الشهر والفصل، رطوبة التربة، نوع التربة، حالته الصحية، مرحلة نموه، ونظام الري.</p></div>
         <div className="irrigation-uploads">
           <label className="irrigation-upload">
             {soilImage ? <img src={soilImage} alt="صورة التربة المختارة"/> : <span className="irrigation-upload-icon"><Upload size={20}/></span>}
@@ -304,7 +311,7 @@ export default function IrrigationPlanPage() {
       <aside className="irrigation-side">
         <div className="irrigation-side-icon"><img src="/drop.png" alt="قطرة ماء"/></div>
         <h3>كيف نحسب الكمية؟</h3>
-        <p>تُقدّر الكمية والفاصل من عوامل النبات والتربة والطقس ونظام الري، مع قراءة صورة التربة وصورة النبتة معًا. كلما كانت المدخلات والصور أدق كانت النتيجة أدق.</p>
+        <p>تُقدّر الكمية والفاصل من عوامل النبات والتربة ونظام الري، مع قراءة صورة التربة وصورة النبتة معًا. كلما كانت المدخلات والصور أدق كانت النتيجة أدق.</p>
       </aside>
     </div>
 
