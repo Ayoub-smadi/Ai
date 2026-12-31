@@ -163,9 +163,9 @@ h1,h2,h3,p { margin-top:0; } h1 {font-size:clamp(30px,4vw,43px);letter-spacing:-
 .public-topline .brand{padding:0;color:#020618;}
 .public-topline .brand-mark{width:52px;height:52px;border-radius:14px;border-color:#02061822;box-shadow:0 7px 18px #02061812;}
 .public-topline .brand-name{font-size:19px;}
-.public-nav{position:sticky;top:0;z-index:40;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(22px,7vw,104px);background:#3b2416;color:#fff;box-shadow:0 8px 24px #3b241624;direction:rtl;}
+.public-nav{position:sticky;top:0;z-index:40;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(22px,7vw,104px);background:#020618;color:#fff;box-shadow:0 8px 24px #02061824;direction:rtl;}
 .public-nav .brand{padding:0;color:#fff;gap:9px;}
-.public-nav .brand-mark{width:54px;height:54px;border-color:#ffffff70;background:#3b2416;border-radius:14px;}
+.public-nav .brand-mark{width:54px;height:54px;border-color:#ffffff70;background:#020618;border-radius:14px;}
 .public-nav .brand-name{font-size:21px;letter-spacing:-.05em;}
 .public-nav-links,.public-nav-actions{display:flex;align-items:center;gap:18px;}
 .public-nav-link{position:relative;color:#ffffffa8;text-decoration:none;font-size:12px;padding:19px 2px;transition:color .18s;}
@@ -177,8 +177,8 @@ h1,h2,h3,p { margin-top:0; } h1 {font-size:clamp(30px,4vw,43px);letter-spacing:-
 .nav-phone:hover span:last-child{text-decoration:underline;text-underline-offset:4px;}
 .public-footer .footer-brand>p{display:none;}
 .public-nav .lang-toggle{color:#fff;background:transparent;border-color:#ffffff35;}
-.public-nav .lang-toggle:hover{background:#fff;color:#3b2416;border-color:#fff;}
-.public-nav .btn.secondary{background:#fff;color:#3b2416;border-color:#fff;}
+.public-nav .lang-toggle:hover{background:#fff;color:#020618;border-color:#fff;}
+.public-nav .btn.secondary{background:#fff;color:#020618;border-color:#fff;}
 .public-nav .btn.secondary:hover{background:transparent;color:#fff;border-color:#ffffff70;}
 .auth-screen{min-height:100svh;display:grid;place-items:center;padding:32px 18px;background:#020618;}
 .auth-screen .cl-rootBox{width:min(100%,440px);}
@@ -1838,4 +1838,40 @@ html[dir="rtl"] .public-home .public-topline>.weather-above-logo{grid-column:1;j
 .plant-treatment-result-badge{display:inline-block;margin-bottom:8px;padding:4px 12px;border-radius:999px;background:#ffe9b8;color:#8a5a12;font-size:11px;font-weight:800}
 .plant-treatment-next{max-width:860px;border-radius:16px;background:linear-gradient(135deg,#eef6ea,#f8fbf5)}
 @media(max-width:700px){.plant-treatment-preview{min-height:260px}.plant-treatment-steps li{font-size:11px}}
+/* Plant treatment page — navbar color theme, no green */
+.plant-treatment-page{background:#020618!important;color:#e2e8f0}
+.plant-treatment-page .plant-treatment-copy h1{color:#ffffff}
+.plant-treatment-page .plant-treatment-copy>p{color:#cbd5e1}
+.plant-treatment-page .plant-treatment-eyebrow{background:#0f172a;color:#e2e8f0;box-shadow:inset 0 0 0 1px #1e293b}
+.plant-treatment-page .plant-treatment-status{color:#94a3b8}
+.plant-treatment-page .plant-treatment-steps li{background:#0f172a;border-color:#1e293b;color:#e2e8f0;box-shadow:none}
+.plant-treatment-page .plant-treatment-steps li b{background:#ffffff;color:#020618}
+.plant-treatment-page .plant-treatment-card{background:#0b1220;border-color:#1e293b;box-shadow:0 24px 60px #00000066}
+.plant-treatment-page .plant-treatment-card-head h2{color:#ffffff}
+.plant-treatment-page .eyebrow{color:#94a3b8}
+.plant-treatment-page .plant-treatment-preview{border-color:#334155;background:#020618;color:#e2e8f0}
+.plant-treatment-page .plant-treatment-preview.has-content{border-color:#1e293b;background:#000000}
+.plant-treatment-page .plant-treatment-camera-icon{background:#1e293b;color:#ffffff;box-shadow:none}
+.plant-treatment-page .plant-treatment-empty strong{color:#ffffff}
+.plant-treatment-page .plant-treatment-empty>span:last-child{color:#94a3b8}
+.plant-treatment-page .plant-treatment-primary{background:#ffffff!important;border-color:#ffffff!important;color:#020618!important;box-shadow:none}
+.plant-treatment-page .plant-treatment-primary:hover{background:#e2e8f0!important;border-color:#e2e8f0!important}
+.plant-treatment-page .btn.secondary{background:transparent!important;color:#ffffff!important;border-color:#475569!important}
+.plant-treatment-page .btn.secondary:hover{background:#1e293b!important;color:#ffffff!important}
+.plant-treatment-page .plant-treatment-measurement{background:#0f172a;border-color:#1e293b;color:#e2e8f0}
+.plant-treatment-page .plant-treatment-measurement input{background:#020618;border-color:#334155;color:#ffffff}
+.plant-treatment-page .plant-treatment-measurement input::placeholder{color:#64748b}
+.plant-treatment-page .plant-treatment-measurement small{color:#94a3b8}
+.plant-treatment-page .plant-treatment-result{background:#0f172a;border-color:#1e293b;color:#e2e8f0;box-shadow:none}
+.plant-treatment-page .plant-treatment-result>strong{color:#ffffff}
+.plant-treatment-page .plant-treatment-result small{color:#94a3b8}
+.plant-treatment-page .plant-treatment-result-badge{background:#f59e0b;color:#111827}
+.plant-treatment-page .plant-treatment-privacy{color:#94a3b8}
+.plant-treatment-page .plant-treatment-retake{color:#fca5a5}
+.plant-treatment-page .plant-treatment-next{background:#0b1220;border-color:#1e293b}
+.plant-treatment-page .plant-treatment-next-icon{background:#1e293b;color:#ffffff}
+.plant-treatment-page .plant-treatment-next strong{color:#ffffff}
+.plant-treatment-page .plant-treatment-next p{color:#94a3b8}
+.plant-treatment-page .plant-treatment-error{background:#2a1215;color:#fecaca}
+.plant-treatment-page .icon-button{color:#e2e8f0}
 
