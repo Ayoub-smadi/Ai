@@ -163,9 +163,9 @@ h1,h2,h3,p { margin-top:0; } h1 {font-size:clamp(30px,4vw,43px);letter-spacing:-
 .public-topline .brand{padding:0;color:#020618;}
 .public-topline .brand-mark{width:52px;height:52px;border-radius:14px;border-color:#02061822;box-shadow:0 7px 18px #02061812;}
 .public-topline .brand-name{font-size:19px;}
-.public-nav{position:sticky;top:0;z-index:40;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(22px,7vw,104px);background:#020618;color:#fff;box-shadow:0 8px 24px #02061824;direction:rtl;}
+.public-nav{position:sticky;top:0;z-index:40;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(22px,7vw,104px);background:#3b2416;color:#fff;box-shadow:0 8px 24px #3b241624;direction:rtl;}
 .public-nav .brand{padding:0;color:#fff;gap:9px;}
-.public-nav .brand-mark{width:54px;height:54px;border-color:#ffffff70;background:#020618;border-radius:14px;}
+.public-nav .brand-mark{width:54px;height:54px;border-color:#ffffff70;background:#3b2416;border-radius:14px;}
 .public-nav .brand-name{font-size:21px;letter-spacing:-.05em;}
 .public-nav-links,.public-nav-actions{display:flex;align-items:center;gap:18px;}
 .public-nav-link{position:relative;color:#ffffffa8;text-decoration:none;font-size:12px;padding:19px 2px;transition:color .18s;}
@@ -177,8 +177,8 @@ h1,h2,h3,p { margin-top:0; } h1 {font-size:clamp(30px,4vw,43px);letter-spacing:-
 .nav-phone:hover span:last-child{text-decoration:underline;text-underline-offset:4px;}
 .public-footer .footer-brand>p{display:none;}
 .public-nav .lang-toggle{color:#fff;background:transparent;border-color:#ffffff35;}
-.public-nav .lang-toggle:hover{background:#fff;color:#020618;border-color:#fff;}
-.public-nav .btn.secondary{background:#fff;color:#020618;border-color:#fff;}
+.public-nav .lang-toggle:hover{background:#fff;color:#3b2416;border-color:#fff;}
+.public-nav .btn.secondary{background:#fff;color:#3b2416;border-color:#fff;}
 .public-nav .btn.secondary:hover{background:transparent;color:#fff;border-color:#ffffff70;}
 .auth-screen{min-height:100svh;display:grid;place-items:center;padding:32px 18px;background:#020618;}
 .auth-screen .cl-rootBox{width:min(100%,440px);}
