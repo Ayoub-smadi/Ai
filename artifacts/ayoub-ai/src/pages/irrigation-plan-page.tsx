@@ -145,9 +145,6 @@ export default function IrrigationPlanPage() {
   const [entitlement, setEntitlement] = useState<AiEntitlementStatus | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
   useEffect(() => { const controller = new AbortController(); fetchAiEntitlements(account?.id || guestId, controller.signal, !account).then(setEntitlement).catch(() => undefined); return () => controller.abort(); }, [account?.id, guestId]);
-  const [plantName, setPlantName] = useState(() => new URLSearchParams(window.location.search).get('plantName') || '');
-  const [country, setCountry] = useState('');
-  const [region, setRegion] = useState('');
   const [factorDraft, setFactorDraft] = useState<FactorDraft>(emptyFactors);
   const [soilImage, setSoilImage] = useState('');
   const [soilFileName, setSoilFileName] = useState('');
@@ -180,8 +177,6 @@ export default function IrrigationPlanPage() {
     event.preventDefault();
     setError('');
     setActivationMessage('');
-    if (!plantName.trim()) { setError('اكتب اسم النبات قبل إضافته.'); return; }
-    if (!country.trim()) { setError('اكتب الدولة حتى يكون التحليل مرتبطًا بالموقع.'); return; }
     if (!soilImage) { setError('ارفع صورة التربة لهذا النبات أولًا.'); return; }
     if (!plantImage) { setError('ارفع صورة النبتة لهذا النبات حتى يعتمد التحليل على الصورتين.'); return; }
     if (factorFields.some(({ key }) => !factorDraft[key].trim()) || !factorDraft.soilMoisturePercent.trim()) { setError('أدخل عوامل النبات والتربة والطقس ونظام الري قبل إضافة النبتة.'); return; }
@@ -189,12 +184,11 @@ export default function IrrigationPlanPage() {
     if (!Number.isFinite(soilMoisturePercent) || soilMoisturePercent < 0 || soilMoisturePercent > 100) { setError('أدخل رطوبة تربة حالية بين 0 و100%.'); return; }
     const factors = { ...factorDraft, soilMoisturePercent } as IrrigationFactors;
     const item: DraftPlant = {
-      id: makeId(), plantName: plantName.trim(), country: country.trim(), region: region.trim(), stage: '',
+      id: makeId(), plantName: factors.cultivar.trim(), country: '', region: '', stage: '',
       soilImageDataUrl: soilImage, ...(plantImage ? { plantImageDataUrl: plantImage } : {}),
       soilFileName, plantFileName, factors,
     };
     setDrafts((current) => [...current, item]);
-    setPlantName('');
     setSoilImage(''); setSoilFileName('');
     setPlantImage(''); setPlantFileName('');
     setFactorDraft(emptyFactors);
@@ -288,11 +282,6 @@ export default function IrrigationPlanPage() {
     <div className="irrigation-layout">
       <form className="irrigation-builder" onSubmit={addPlant}>
         <div className="irrigation-section-title"><span>01</span><div><h2>أضف نبتة إلى الخطة</h2><p>أضف النباتات التي تريدها، ثم حلّلها كلها دفعة واحدة.</p></div></div>
-        <div className="irrigation-form-grid">
-          <label>اسم النبات<input disabled={busy} value={plantName} onChange={(event) => setPlantName(event.target.value)} placeholder="اكتب اسم النبات أو الصنف" required /></label>
-          <label>الدولة<input disabled={busy} value={country} onChange={(event) => setCountry(event.target.value)} placeholder="اكتب الدولة" required /></label>
-          <label>المنطقة<input disabled={busy} value={region} onChange={(event) => setRegion(event.target.value)} placeholder="اختياري" /></label>
-        </div>
         <div className="irrigation-factors"><div><strong>العوامل التي تحدد كمية الري</strong><p>أدخل معلومات العامل لكل نبتة؛ لا تعتمد النتيجة على الصورة وحدها.</p></div><div className="irrigation-factor-grid">{factorFields.map(({ key, label, placeholder }) => <label key={key}>{label}<input disabled={busy} value={factorDraft[key]} onChange={(event) => setFactorDraft((current) => ({ ...current, [key]: event.target.value }))} placeholder={placeholder} required /></label>)}<label>رطوبة التربة الحالية (%)<input type="number" min="0" max="100" step="0.1" disabled={busy} value={factorDraft.soilMoisturePercent} onChange={(event) => setFactorDraft((current) => ({ ...current, soilMoisturePercent: event.target.value }))} placeholder="قياس ميداني من 0 إلى 100" required /></label></div><p className="irrigation-factor-note">تؤثر هذه العوامل في كمية الري: نوع النبات وصنفه، مكانه، عمره وحجمه، الشهر والطقس، رطوبة التربة، نوع التربة، حالته الصحية، مرحلة نموه، ونظام الري.</p></div>
         <div className="irrigation-uploads">
           <label className="irrigation-upload">
