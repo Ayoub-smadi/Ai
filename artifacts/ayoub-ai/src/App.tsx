@@ -1870,7 +1870,7 @@ function PublicPreviewRouter() {
     <Route path="/about" component={AboutUsRoute} />
     <Route path="/economic-feasibility" component={PublicProjectsRoute} />
     <Route path="/plants" component={PublicPlantGuideRoute} />
-    <Route path="/plants/:plantId"><SupabaseAccountGate><SupabasePublicPageNav /><PublicPlantDetailContent /></SupabaseAccountGate></Route>
+    <Route path="/plants/:plantId"><PublicPageNav /><PublicPlantDetailContent /></Route>
     <Route path="/plant-treatment" component={PublicPlantTreatmentRoute} />
     <Route path="/landscape-editor"><PublicPageNav /><LandscapeEditorPage /><Landscape2DPage /></Route>
     <Route path="/landscape-2d"><PublicPageNav /><Landscape2DPage /></Route>
@@ -1910,7 +1910,7 @@ function Router() {
     <Route path="/about" component={AboutUsRoute} />
     <Route path="/economic-feasibility" component={PublicProjectsRoute} />
     <Route path="/plants" component={PublicPlantGuideRoute} />
-    <Route path="/plants/:plantId"><SupabaseAccountGate><SupabasePublicPageNav /><PublicPlantDetailContent /></SupabaseAccountGate></Route>
+    <Route path="/plants/:plantId"><PublicPageNav /><PublicPlantDetailContent /></Route>
     <Route path="/plant-treatment" component={PublicPlantTreatmentRoute} />
     <Route path="/landscape-editor"><PublicPageNav /><LandscapeEditorPage /><Landscape2DPage /></Route>
     <Route path="/landscape-2d"><PublicPageNav /><Landscape2DPage /></Route>
