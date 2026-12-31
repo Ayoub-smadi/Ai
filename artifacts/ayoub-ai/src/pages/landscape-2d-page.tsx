@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, MousePointer2, Send, Sparkles, Sprout, Trash2, Wind } from 'lucide-react';
+import { Bot, Download, MousePointer2, Send, Sparkles, Sprout, Trash2, Wind } from 'lucide-react';
 import { getUserAddedManagedPlants, MANAGED_PLANTS_STORAGE_KEY, type ManagedPlant } from '@/data/managed-plants';
 import { plantLandscapeIcon } from '@/data/plant-landscape-icons';
 import { getCurrentAccessToken } from '@/lib/supabase';
@@ -62,6 +62,42 @@ export default function Landscape2DPage() {
     setItems((current) => [...current, item]);
     setSelectedId(item.id);
   };
+  const addPlantFromSidebar = (plant: ManagedPlant) => {
+    setSelectedPlantId(plant.id);
+    const item: BoardItem = { id: `plant-${plant.id}-${Date.now()}`, x: 50, y: 35, label: plant.nameAr || plant.nameEn, plant };
+    setItems((current) => [...current, item]);
+    setSelectedId(item.id);
+  };
+  const downloadPdf = () => {
+    const svg = boardRef.current;
+    if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', '1000');
+    clone.setAttribute('height', '700');
+    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    style.textContent = '.landscape-2d-item-label{fill:#355c3b;font-size:2px;font-weight:700}';
+    clone.insertBefore(style, clone.firstChild);
+    const xml = new XMLSerializer().serializeToString(clone);
+    const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1000; canvas.height = 700;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { URL.revokeObjectURL(url); return; }
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      const win = window.open('', '_blank');
+      if (!win) return;
+      win.document.write(`<html dir="rtl"><head><title>لاندسكيب 2D</title><style>body{margin:0;font-family:sans-serif}img{width:100%;display:block}</style></head><body><img src="${canvas.toDataURL('image/png')}"><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+      win.document.close();
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
   const removeItem = () => { if (!selectedId) return; setItems((current) => current.filter((item) => item.id !== selectedId)); setSelectedId(null); };
   const clearBoard = () => { setItems([]); setSelectedId(null); };
   const applyAiOperations = (operations: unknown[]) => {
@@ -100,7 +136,7 @@ export default function Landscape2DPage() {
   };
 
   return <main className="landscape-2d-page" dir="rtl"><header className="landscape-2d-header"><div><a href="/landscape-editor" className="landscape-2d-back">← العودة إلى محرر الصورة</a><span className="landscape-2d-eyebrow">QADRI AI / LANDSCAPE 2D</span><h1>لاندسكيب 2D</h1><p>مساحة رسم بيضاء لترتيب النباتات التي أضفتها، ثم مراجعة الاقتراحات مع AI قبل التنفيذ.</p></div><div className="landscape-2d-header-badge"><Sparkles size={16} /> لوحة مستقلة قابلة للتعديل</div></header>
-    <section className="landscape-2d-workspace"><aside className="landscape-2d-tools landscape-2d-plant-sidebar"><div className="landscape-2d-panel-title"><Sprout size={17} /><strong>نباتاتي</strong></div><p>اختر أيقونة نبتة ثم اضغط داخل المساحة البيضاء لإضافتها.</p><div className="landscape-2d-plant-grid">{plants.length ? plants.map((plant) => <button type="button" key={plant.id} className={`landscape-2d-plant-tool ${selectedPlantId === plant.id ? 'is-active' : ''}`} onClick={() => setSelectedPlantId(plant.id)} title={plant.nameAr || plant.nameEn}><img src={plantLandscapeIcon(plant)} alt="" /><span>{plant.nameAr || plant.nameEn}</span></button>) : <div className="landscape-2d-plant-empty">المساحة جاهزة. أضف النباتات من إدارة النباتات لتظهر أيقوناتها هنا.</div>}</div><div className="landscape-2d-selection">{selected ? <><small>العنصر المحدد</small><strong>{selected.label}</strong><button type="button" className="landscape-2d-secondary" onClick={removeItem}><Trash2 size={14} />حذف المحدد</button></> : <><small>{selectedPlant ? 'النبتة المختارة' : 'لا يوجد نبات مختار'}</small><span>{selectedPlant ? `اضغط داخل اللوحة لإضافة ${selectedPlant.nameAr || selectedPlant.nameEn}` : 'اختر أيقونة من نباتاتي للبدء.'}</span></>}</div><button type="button" className="landscape-2d-secondary landscape-2d-clear" onClick={clearBoard} disabled={!items.length}>مسح اللوحة</button></aside>
-      <div className="landscape-2d-canvas-panel"><div className="landscape-2d-canvas-top"><div><span className="landscape-2d-eyebrow">IMPLEMENTATION BOARD</span><strong>مخطط قابل للتعديل</strong></div><span><MousePointer2 size={13} />{selectedPlant ? `إضافة: ${selectedPlant.nameAr || selectedPlant.nameEn}` : 'اختر نبتة من السايدبار'}</span></div><div className="landscape-2d-canvas-wrap"><svg ref={boardRef} className="landscape-2d-canvas" viewBox="0 0 100 70" role="img" aria-label="مساحة رسم لاندسكيب 2D" onClick={addPlant}><defs><pattern id="landscape-2d-grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M 5 0 L 0 0 0 5" fill="none" /></pattern></defs><rect width="100" height="70" className="landscape-2d-ground" /><rect width="100" height="70" fill="url(#landscape-2d-grid)" /><rect x="1.4" y="1.4" width="97.2" height="67.2" rx="1.2" className="landscape-2d-boundary" /><text x="91" y="7" className="landscape-2d-north">N</text><path d="M91 9v5" className="landscape-2d-north-arrow" />{items.map((item) => <BoardItemView key={item.id} item={item} selected={item.id === selectedId} onSelect={() => setSelectedId(item.id)} />)}</svg>{!items.length && <div className="landscape-2d-empty"><Sprout size={28} /><strong>المساحة البيضاء جاهزة</strong><span>اختر نبتة من السايدبار واضغط داخل اللوحة لإضافتها.</span></div>}</div><div className="landscape-2d-legend"><span><i className="legend-green" />نباتات مضافة</span></div></div>
+    <section className="landscape-2d-workspace"><aside className="landscape-2d-tools landscape-2d-plant-sidebar"><div className="landscape-2d-panel-title"><Sprout size={17} /><strong>نباتاتي</strong></div><p>اختر أيقونة نبتة ثم اضغط داخل المساحة البيضاء لإضافتها.</p><div className="landscape-2d-plant-grid">{plants.length ? plants.map((plant) => <button type="button" key={plant.id} className={`landscape-2d-plant-tool ${selectedPlantId === plant.id ? 'is-active' : ''}`} onClick={() => addPlantFromSidebar(plant)} title={plant.nameAr || plant.nameEn}><img src={plantLandscapeIcon(plant)} alt="" /><span>{plant.nameAr || plant.nameEn}</span></button>) : <div className="landscape-2d-plant-empty">المساحة جاهزة. أضف النباتات من إدارة النباتات لتظهر أيقوناتها هنا.</div>}</div><div className="landscape-2d-selection">{selected ? <><small>العنصر المحدد</small><strong>{selected.label}</strong><button type="button" className="landscape-2d-secondary" onClick={removeItem}><Trash2 size={14} />حذف المحدد</button></> : <><small>{selectedPlant ? 'النبتة المختارة' : 'لا يوجد نبات مختار'}</small><span>{selectedPlant ? `اضغط داخل اللوحة لإضافة ${selectedPlant.nameAr || selectedPlant.nameEn}` : 'اختر أيقونة من نباتاتي للبدء.'}</span></>}</div><button type="button" className="landscape-2d-secondary landscape-2d-clear" onClick={clearBoard} disabled={!items.length}>مسح اللوحة</button></aside>
+      <div className="landscape-2d-canvas-panel"><div className="landscape-2d-canvas-top"><div><strong>مخطط قابل للتعديل</strong></div><span><MousePointer2 size={13} />{selectedPlant ? `إضافة: ${selectedPlant.nameAr || selectedPlant.nameEn}` : 'اختر نبتة من السايدبار'}</span><button type="button" className="landscape-2d-secondary" onClick={downloadPdf} disabled={!items.length}><Download size={14} />تنزيل PDF</button></div><div className="landscape-2d-canvas-wrap"><svg ref={boardRef} className="landscape-2d-canvas" viewBox="0 0 100 70" role="img" aria-label="مساحة رسم لاندسكيب 2D" onClick={addPlant}><rect width="100" height="70" className="landscape-2d-ground" />{items.map((item) => <BoardItemView key={item.id} item={item} selected={item.id === selectedId} onSelect={() => setSelectedId(item.id)} />)}</svg>{!items.length && <div className="landscape-2d-empty"><Sprout size={28} /><strong>المساحة البيضاء جاهزة</strong><span>اختر نبتة من السايدبار واضغط داخل اللوحة لإضافتها.</span></div>}</div><div className="landscape-2d-legend"><span><i className="legend-green" />نباتات مضافة</span></div></div>
       <aside className="landscape-2d-ai"><div className="landscape-2d-panel-title"><Bot size={17} /><strong>مساعد AI</strong></div><p>صف التوزيع الذي تريده وسأضيف نباتاتك إلى اللوحة.</p><div className="landscape-2d-chat">{chat.map((message, index) => <div key={`${message.role}-${index}`} className={`landscape-2d-message ${message.role}`}><span>{message.role === 'assistant' ? 'AI' : 'أنت'}</span><p>{message.text}</p></div>)}</div><div className="landscape-2d-chat-form"><textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void askAi(); } }} placeholder="مثال: أضف صفين من النباتات التي أضفتها" rows={3} /><button type="button" onClick={() => void askAi()} disabled={!prompt.trim() || aiBusy}>{aiBusy ? <Wind className="landscape-2d-spin" size={15} /> : <Send size={15} />}<span>{aiBusy ? 'جارٍ التحليل' : 'إرسال إلى AI'}</span></button></div>{aiError && <p className="landscape-2d-ai-error" role="alert">{aiError}</p>}</aside></section></main>;
 }
