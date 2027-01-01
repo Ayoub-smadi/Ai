@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, FileText, ImagePlus, LayoutDashboard, MoveHorizontal, MoveVertical, Plus, RotateCcw, Save, Trash2, Type, Underline, X } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, FileText, LayoutDashboard, MoveHorizontal, MoveVertical, RotateCcw, Save, Trash2, Underline, X } from 'lucide-react';
 import { Link } from 'wouter';
 import { createAdminDocumentId, dateBasedDocumentNumber, migrateLegacyDocumentNumber } from '@/lib/admin-document-storage';
 import './official-letter-page.css';
@@ -267,63 +267,7 @@ export default function OfficialLetterPage() {
     }
   };
 
-  const addImagesToPage = async (event: ChangeEvent<HTMLInputElement>, pageId: string, blockId?: string) => {
-    const input = event.currentTarget;
-    const files = Array.from(input.files || []).filter((file) => file.type.startsWith('image/'));
-    input.value = '';
-    if (!files.length) return;
-    const images: string[] = [];
-    for (const file of files) {
-      try {
-        const bitmap = await createImageBitmap(file);
-        const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Canvas is unavailable');
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close();
-        images.push(canvas.toDataURL('image/jpeg', 0.86));
-      } catch {
-        // Ignore files the browser cannot decode.
-      }
-    }
-    if (!images.length) return;
-    updatePages((pages) => pages.map((page) => {
-      if (page.id !== pageId) return page;
-      if (blockId) return { ...page, blocks: page.blocks.map((block) => block.id === blockId ? { ...block, images: [...(block.images || []), ...images] } : block) };
-      return { ...page, blocks: [...page.blocks, { id: makeId('block'), type: 'images', images, position: defaultBlockPosition(pages.indexOf(page), page.blocks.length, 'images') }] };
-    }));
-    setStatus(`تمت إضافة ${images.length} صورة.`);
-  };
-
-  const addPage = () => {
-    updatePages((pages) => [...pages, { id: makeId('page'), blocks: [] }]);
-    setStatus('تمت إضافة صفحة جديدة.');
-  };
-
-  const removePage = (pageId: string) => {
-    if (form.pages.length <= 1) return;
-    updatePages((pages) => pages.filter((page) => page.id !== pageId));
-    setStatus('تم حذف الصفحة.');
-  };
-
-  const insertBlockAfter = (pageId: string, index: number, type: LetterBlock['type']) => {
-    updatePages((pages) => pages.map((page) => {
-      if (page.id !== pageId) return page;
-      const block: LetterBlock = type === 'text' ? { id: makeId('block'), type, text: '', position: defaultBlockPosition(pages.indexOf(page), page.blocks.length, type) } : { id: makeId('block'), type, images: [], position: defaultBlockPosition(pages.indexOf(page), page.blocks.length, type) };
-      const blocks = [...page.blocks];
-      blocks.splice(index + 1, 0, block);
-      return { ...page, blocks };
-    }));
-  };
-
   const updateTextBlock = (pageId: string, blockId: string, text: string) => updatePages((pages) => pages.map((page) => page.id === pageId ? { ...page, blocks: page.blocks.map((block) => block.id === blockId ? { ...block, text } : block) } : page));
-  const removeBlock = (pageId: string, blockId: string) => updatePages((pages) => pages.map((page) => page.id === pageId ? { ...page, blocks: page.blocks.filter((block) => block.id !== blockId) } : page));
-  const removeImage = (pageId: string, blockId: string, imageIndex: number) => updatePages((pages) => pages.map((page) => page.id === pageId ? { ...page, blocks: page.blocks.map((block) => block.id === blockId ? { ...block, images: (block.images || []).filter((_, index) => index !== imageIndex) } : block) } : page));
 
   const openSaved = (record: SavedOfficialLetter) => {
     const { id: _id, savedAt: _savedAt, ...draft } = record;
@@ -415,29 +359,13 @@ export default function OfficialLetterPage() {
     </div>;
   })}</div>;
 
-  const renderPageBlocksEditor = (page: LetterPage, pageIndex: number) => (
-    <section className="official-letter-page-editor" key={page.id}>
-      <div className="official-letter-page-editor-head"><div><strong>صفحة {pageIndex + 1}</strong><small>{page.blocks.length ? `${page.blocks.length} عناصر مضافة` : 'صفحة فارغة'}</small></div>{form.pages.length > 1 && <button className="icon-button" type="button" onClick={() => removePage(page.id)} aria-label={`حذف الصفحة ${pageIndex + 1}`}><Trash2 size={14} /></button>}</div>
-      <div className="official-letter-block-editor">
-        {page.blocks.map((block, blockIndex) => <div className="official-letter-block-card" key={block.id}>
-          <div className="official-letter-block-card-head"><strong>{block.type === 'text' ? 'نص' : 'صور'}</strong><button type="button" className="icon-button" onClick={() => removeBlock(page.id, block.id)} aria-label="حذف العنصر"><X size={14} /></button></div>
-          {block.type === 'text' ? <textarea rows={5} value={block.text || ''} onChange={(event) => updateTextBlock(page.id, block.id, event.target.value)} placeholder="اكتب النص في هذا الموضع..." /> : <><div className="official-letter-image-list">{(block.images || []).map((image, imageIndex) => <div className="official-letter-image-item" key={`${imageIndex}-${image.slice(-24)}`}><img src={image} alt={`صورة ${imageIndex + 1}`} /><span>الصورة {imageIndex + 1}</span><button type="button" onClick={() => removeImage(page.id, block.id, imageIndex)} aria-label="حذف الصورة"><Trash2 size={14} /></button></div>)}</div><label className="btn secondary official-letter-add-image"><ImagePlus size={14} />إضافة صور لهذا الموضع<input className="official-letter-file-input" type="file" accept="image/*" multiple onChange={(event) => addImagesToPage(event, page.id, block.id)} /></label></>}
-          <div className="official-letter-insert-actions"><button type="button" className="btn secondary small" onClick={() => insertBlockAfter(page.id, blockIndex, 'text')}><Type size={13} />نص بعده</button><button type="button" className="btn secondary small" onClick={() => insertBlockAfter(page.id, blockIndex, 'images')}><ImagePlus size={13} />صور بعده</button></div>
-        </div>)}
-        {!page.blocks.length && <p className="operations-empty">أضف نصًا أو صورًا إلى هذه الصفحة.</p>}
-      </div>
-      <div className="official-letter-page-actions"><button type="button" className="btn secondary small" onClick={() => insertBlockAfter(page.id, -1, 'text')}><Type size={13} />إضافة نص</button><button type="button" className="btn secondary small" onClick={() => insertBlockAfter(page.id, -1, 'images')}><ImagePlus size={13} />إضافة صور</button><label className="btn secondary small"><ImagePlus size={13} />اختيار صور<input className="official-letter-file-input" type="file" accept="image/*" multiple onChange={(event) => addImagesToPage(event, page.id)} /></label></div>
-    </section>
-  );
-
   const firstPageBlocks = form.pages[0]?.blocks || [];
   return <main className="admin-page operations-page official-letter-page" dir="rtl">
-    <div className="admin-head"><div><div className="eyebrow">QADRI AI / OFFICIAL LETTERS</div><h1>الكتب الرسمية</h1><p className="page-desc">أنشئ كتابًا رسميًا متعدد الصفحات، وأضف النصوص والصور في أي موضع داخل الصفحات، ثم نزّله PDF.</p></div><div className="admin-head-actions"><button className="btn" type="button" onClick={downloadPdf} disabled={pdfBusy}><FileDown size={14} />{pdfMode === 'multi' ? 'جاري تجهيز PDF...' : 'تنزيل PDF متعدد الصفحات'}</button><button className="btn secondary" type="button" onClick={downloadSinglePagePdf} disabled={pdfBusy}><FileDown size={14} />{pdfMode === 'single' ? 'جاري تجهيز صفحة واحدة...' : 'تنزيل PDF صفحة واحدة'}</button><button className="btn secondary" type="button" onClick={() => { setForm({ ...DEFAULT_LETTER }); setStatus('تمت استعادة بيانات النموذج المرفق.'); }}><RotateCcw size={14} />استعادة النموذج</button><Link className="btn secondary" href="/admin"><LayoutDashboard size={14} />لوحة التحكم</Link></div></div>
+    <div className="admin-head"><div><div className="eyebrow">QADRI AI / OFFICIAL LETTERS</div><h1>الكتب الرسمية</h1><p className="page-desc"></p></div><div className="admin-head-actions"><button className="btn" type="button" onClick={downloadPdf} disabled={pdfBusy}><FileDown size={14} />{pdfMode === 'multi' ? 'جاري تجهيز PDF...' : 'تنزيل PDF متعدد الصفحات'}</button><button className="btn secondary" type="button" onClick={downloadSinglePagePdf} disabled={pdfBusy}><FileDown size={14} />{pdfMode === 'single' ? 'جاري تجهيز صفحة واحدة...' : 'تنزيل PDF صفحة واحدة'}</button><button className="btn secondary" type="button" onClick={() => { setForm({ ...DEFAULT_LETTER }); setStatus('تمت استعادة بيانات النموذج المرفق.'); }}><RotateCcw size={14} />استعادة النموذج</button><Link className="btn secondary" href="/admin"><LayoutDashboard size={14} />لوحة التحكم</Link></div></div>
     <div className="official-letter-workspace">
       <form className="panel official-letter-form" onSubmit={saveLetter}><div className="official-letter-form-head"><div><span className="eyebrow">DOCUMENT BUILDER</span><h2>بيانات الكتاب والصفحات</h2></div><span className="operations-live-dot">معاينة مباشرة</span></div>
         <div className="official-letter-fields"><label>التاريخ<input type="date" value={form.date} onChange={(event) => update('date', event.target.value)} /></label><label>اسم المؤسسة<input value={form.institution} onChange={(event) => update('institution', event.target.value)} /></label><label className="official-letter-field-wide">عنوان الكتاب<input value={form.title} onChange={(event) => update('title', event.target.value)} /></label><label className="official-letter-field-wide">الجهة الموجّه إليها<input value={form.recipient} onChange={(event) => update('recipient', event.target.value)} /></label><label>تسمية عناية<input value={form.attentionLabel} onChange={(event) => update('attentionLabel', event.target.value)} /></label><label className="official-letter-field-wide">الاسم بعد عناية<input value={form.attention} onChange={(event) => update('attention', event.target.value)} /></label><label>موقع المشروع<input value={form.projectSite} onChange={(event) => update('projectSite', event.target.value)} /></label><label>اسم المشروع<input value={form.projectName} onChange={(event) => update('projectName', event.target.value)} /></label><label className="official-letter-field-wide">التحية<input value={form.greeting} onChange={(event) => update('greeting', event.target.value)} /></label><label className="official-letter-field-wide">نص الكتاب<textarea rows={12} value={form.body} onChange={(event) => update('body', event.target.value)} /></label></div>
-        <section className="official-letter-pages-editor official-letter-field-wide"><div className="official-letter-pages-editor-head"><div><strong>محتوى الصفحات الإضافي</strong><small>أضف نصوصًا وصورًا بالترتيب الذي تريده داخل كل صفحة.</small></div><button type="button" className="btn secondary small" onClick={addPage}><Plus size={14} />إضافة صفحة ثانية</button></div>{form.pages.map(renderPageBlocksEditor)}</section>
-        <div className="official-letter-fields"><label className="official-letter-field-wide">عبارة الختام<input value={form.closing} onChange={(event) => update('closing', event.target.value)} /></label><label>تسمية التوقيع والختم<input value={form.signatureLabel} onChange={(event) => update('signatureLabel', event.target.value)} /></label><label>الاسم أسفل التوقيع<input value={form.footerName} onChange={(event) => update('footerName', event.target.value)} /></label></div>
+                <div className="official-letter-fields"><label className="official-letter-field-wide">عبارة الختام<input value={form.closing} onChange={(event) => update('closing', event.target.value)} /></label><label>تسمية التوقيع والختم<input value={form.signatureLabel} onChange={(event) => update('signatureLabel', event.target.value)} /></label><label>الاسم أسفل التوقيع<input value={form.footerName} onChange={(event) => update('footerName', event.target.value)} /></label></div>
         {status && <p className="official-letter-status" role="status">{status}</p>}<button className="btn official-letter-save" type="submit"><Save size={14} />حفظ الكتاب</button>
         <section className="official-letter-history"><div className="official-letter-history-head"><h2>الكتب المحفوظة</h2><span>{saved.length}</span></div>{saved.length ? saved.map((record) => <button type="button" className="official-letter-record" key={record.id} onClick={() => openSaved(record)}><span className="official-letter-record-icon"><FileText size={15} /></span><span className="official-letter-record-copy"><strong>{record.title || 'كتاب رسمي'}</strong><small>{record.number} · {record.recipient || 'بدون جهة'} · {formattedDate(record.date)}</small></span><span className="official-letter-open">فتح</span></button>) : <p className="operations-empty">لا توجد كتب محفوظة بعد.</p>}</section>
       </form>
