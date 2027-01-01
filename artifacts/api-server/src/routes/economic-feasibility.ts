@@ -18,15 +18,20 @@ const requestSchema = z.object({
   currency: z.string().trim().min(1).max(40),
   budget: z.number().finite().nonnegative().max(1_000_000_000).nullable().optional(),
   notes: z.string().trim().max(1500).optional(),
-  // Real user-provided financial inputs. Nothing here is invented by the AI.
-  initialInvestment: z.number().finite().nonnegative().max(1_000_000_000).nullable().optional(),
-  annualOperatingCost: z.number().finite().nonnegative().max(1_000_000_000).nullable().optional(),
-  expectedProduction: z.number().finite().nonnegative().max(1_000_000_000).nullable().optional(),
-  productionUnit: z.string().trim().min(1).max(40).optional(),
-  productionPeriod: z.string().trim().min(1).max(40).optional(),
-  salePrice: z.number().finite().nonnegative().max(1_000_000_000).nullable().optional(),
-  projectLifeYears: z.number().int().min(1).max(50).optional(),
-  discountRatePercent: z.number().finite().min(0).max(60).nullable().optional(),
+}).strict();
+
+const proposedFinanceSchema = z.object({
+  initialInvestment: z.number().finite().nonnegative().max(1_000_000_000),
+  annualOperatingCost: z.number().finite().nonnegative().max(1_000_000_000),
+  expectedProduction: z.number().finite().positive().max(1_000_000_000),
+  productionUnit: z.string().trim().min(1).max(40),
+  productionPeriod: z.string().trim().min(1).max(40),
+  salePrice: z.number().finite().nonnegative().max(1_000_000_000),
+  projectLifeYears: z.number().int().min(1).max(50),
+  discountRatePercent: z.number().finite().min(0).max(60),
+  basis: z.string().trim().min(10).max(1500),
+  confidence: z.enum(["عالية", "متوسطة", "منخفضة"]),
+  rationale: z.string().trim().min(10).max(1500),
 }).strict();
 
 const aiResultSchema = z.object({
@@ -35,7 +40,7 @@ const aiResultSchema = z.object({
     country: z.string().trim().min(2).max(100),
     asOf: z.string().trim().min(4).max(40),
     demand: z.string().trim().min(2).max(1200),
-    priceBasis: z.string().trim().min(2).max(800),
+    priceBasis: z.string().trim().min(2).max(1000),
     priceConfidence: z.enum(["عالية", "متوسطة", "منخفضة", "غير متوفرة"]),
     channels: z.array(z.string().trim().min(2).max(200)).min(1).max(6),
     timing: z.string().trim().min(2).max(1200),
@@ -48,6 +53,7 @@ const aiResultSchema = z.object({
     waterAdvice: z.string().trim().min(2).max(1200),
     seasonNotes: z.string().trim().min(2).max(1200),
   }).strict(),
+  proposedFinance: proposedFinanceSchema,
   risks: z.array(z.string().trim().min(5).max(400)).min(2).max(8),
   actions: z.array(z.string().trim().min(5).max(400)).min(3).max(8),
   disclaimer: z.string().trim().min(20).max(700),
@@ -57,7 +63,7 @@ const WINDOW_MS = 60_000;
 const requests = new Map<string, { count: number; resetAt: number }>();
 function rateLimited(ip: string) { const now = Date.now(); const item = requests.get(ip); if (!item || item.resetAt < now) { requests.set(ip, { count: 1, resetAt: now + WINDOW_MS }); return false; } if (item.count >= 5) return true; item.count += 1; return false; }
 
-type FinanceInput = z.infer<typeof requestSchema>;
+type ProposedFinance = z.infer<typeof proposedFinanceSchema>;
 
 function npvAt(rate: number, initial: number, annualNet: number, years: number): number {
   let total = -initial;
@@ -80,52 +86,15 @@ function irrPercent(initial: number, annualNet: number, years: number): number |
 
 function round2(v: number | null): number | null { return v === null ? null : Math.round(v * 100) / 100; }
 
-function computeFinance(data: FinanceInput) {
-  const life = data.projectLifeYears ?? 5;
-  const discountInput = data.discountRatePercent ?? null;
-  const discountRate = discountInput ?? 10; // transparent default, user-overridable, listed in assumptions
-  const currency = data.currency;
-  const unit = data.productionUnit || "وحدة";
-  const period = data.productionPeriod || "سنة";
-
-  const missingFields: string[] = [];
-  if (data.initialInvestment === null || data.initialInvestment === undefined) missingFields.push("تكلفة الاستثمار الأولي (التأسيس)");
-  if (data.annualOperatingCost === null || data.annualOperatingCost === undefined) missingFields.push("تكلفة التشغيل السنوية");
-  if (data.expectedProduction === null || data.expectedProduction === undefined) missingFields.push("الإنتاج المتوقع");
-  if (data.salePrice === null || data.salePrice === undefined) missingFields.push("سعر بيع الوحدة المتوقع");
-
-  const isComplete = missingFields.length === 0;
-  const totalInputs = 4;
-  const completenessPercent = Math.round(((totalInputs - missingFields.length) / totalInputs) * 100);
-
-  const assumptions: string[] = [
-    `كل الأرقام المالية محسوبة من البيانات التي أدخلتها أنت، وليست تقديرات من الذكاء الاصطناعي.`,
-    `فترة المشروع المحسوبة: ${life} سنة. الإنتاج وسعر البيع وتكلفة التشغيل مُدخلة على أساس: ${period}.`,
-    discountInput === null
-      ? `معدل الخصم الافتراضي لصافي القيمة الحالية (NPV) هو 10% لأنه لم يُدخل معدل خصم — غيّره من الحقل المخصص وستتغير النتيجة.`
-      : `معدل الخصم المستخدم في NPV هو ${discountRate}% كما أدخلته.`,
-    `التدفق السنوي ثابت عبر سنوات المشروع في هذا النموذج (لا افتراض نمو أو تضخم) — عدّل الإنتاج أو السعر أو التكلفة لترى أثره فورًا في السيناريوهات.`,
-  ];
-
-  if (!isComplete) {
-    return {
-      isComplete: false, missingFields, completenessPercent, currency, productionUnit: unit, productionPeriod: period,
-      lifeYears: life, discountRatePercent: discountRate,
-      annualRevenue: null, annualNetCashFlow: null, grossMarginPercent: null,
-      paybackYears: null, breakEvenPrice: null, breakEvenQuantity: null,
-      npv: null, irrPercent: null, totalRevenueOverLife: null, totalNetOverLife: null,
-      score: 0, verdict: "غير مكتمل — أكمل البيانات المالية",
-      cashFlow: [] as Array<{ year: number; net: number; cumulative: number }>,
-      scenarios: [] as Array<{ name: string; annualRevenue: number | null; annualNet: number | null; paybackYears: number | null; npv: number | null }>,
-      assumptions,
-    };
-  }
-
-  const initial = data.initialInvestment as number;
-  const opex = data.annualOperatingCost as number;
-  const production = data.expectedProduction as number;
-  const price = data.salePrice as number;
+// All derived figures are computed here deterministically from the proposed model.
+function computeFinance(proposed: ProposedFinance, currency: string) {
+  const life = proposed.projectLifeYears;
+  const discountRate = proposed.discountRatePercent;
   const r = discountRate / 100;
+  const initial = proposed.initialInvestment;
+  const opex = proposed.annualOperatingCost;
+  const production = proposed.expectedProduction;
+  const price = proposed.salePrice;
 
   const scenarioCalc = (prod: number, pr: number, cost: number) => {
     const revenue = prod * pr;
@@ -156,11 +125,10 @@ function computeFinance(data: FinanceInput) {
 
   const scenarios = [
     { name: "متشائم (إنتاج ‎-20%، سعر ‎-10%، تكلفة +20%)", ...scenarioCalc(production * 0.8, price * 0.9, opex * 1.2) },
-    { name: "الأساسي (أرقامك كما أدخلتها)", ...base },
+    { name: "الأساسي (النموذج المقترح)", ...base },
     { name: "متفائل (إنتاج +20%، سعر +10%، تكلفة ‎-10%)", ...scenarioCalc(production * 1.2, price * 1.1, opex * 0.9) },
   ];
 
-  // Deterministic score from the user's own numbers only.
   let score = 0;
   if (npv > 0) score += 40;
   if (irr !== null && irr > discountRate) score += 25;
@@ -169,24 +137,47 @@ function computeFinance(data: FinanceInput) {
   score = Math.min(100, score);
 
   const verdict = annualNet <= 0
-    ? "غير مناسب بالأرقام الحالية"
+    ? "غير مناسب بالنموذج المقترح"
     : npv > 0 && payback !== null && payback <= life * 0.6
-      ? "مناسب اقتصاديًا بناءً على أرقامك"
+      ? "مناسب اقتصاديًا بالنموذج المقترح"
       : "مناسب بشروط — راجع السيناريو المتشائم قبل التنفيذ";
 
+  const assumptions: string[] = [
+    `النموذج المالي كاملًا مقترح من النظام بناءً على نوع مشروعك ومساحتك (${life} سنة عمر مشروع، إنتاج ${production} ${proposed.productionUnit} لكل ${proposed.productionPeriod} بسعر بيع ${price} ${currency} للوحدة).`,
+    `أساس الأرقام المقترحة: ${proposed.basis}`,
+    `درجة ثقة النموذج المقترح: ${proposed.confidence}. الأرقام المقترحة نقاط بداية واقعية للدراسة، وتُحسم نهائيًا بعروض أسعار ومشترٍ فعلي قبل التنفيذ.`,
+    `معدل الخصم المستخدم في NPV هو ${discountRate}% كما اقترحه النموذج. التدفق السنوي ثابت عبر سنوات المشروع في هذا النموذج (لا افتراض نمو أو تضخم)، والسيناريوهات الثلاثة توضح أثر تغيّر الإنتاج والسعر والتكلفة.`,
+  ];
+
   return {
-    isComplete: true, missingFields, completenessPercent, currency, productionUnit: unit, productionPeriod: period,
-    lifeYears: life, discountRatePercent: discountRate,
-    annualRevenue: round2(annualRevenue), annualNetCashFlow: round2(annualNet),
+    source: "النموذج المقترح من النظام",
+    initialInvestment: round2(initial),
+    annualOperatingCost: round2(opex),
+    expectedProduction: round2(production),
+    salePrice: round2(price),
+    productionUnit: proposed.productionUnit,
+    productionPeriod: proposed.productionPeriod,
+    basis: proposed.basis,
+    confidence: proposed.confidence,
+    rationale: proposed.rationale,
+    currency,
+    lifeYears: life,
+    discountRatePercent: discountRate,
+    annualRevenue: round2(annualRevenue),
+    annualNetCashFlow: round2(annualNet),
     grossMarginPercent: margin === null ? null : round2(margin),
     paybackYears: payback === null ? null : round2(payback),
     breakEvenPrice: production > 0 ? round2(opex / production) : null,
     breakEvenQuantity: price > 0 ? round2(opex / price) : null,
-    npv: round2(npv), irrPercent: irr,
+    npv: round2(npv),
+    irrPercent: irr,
     totalRevenueOverLife: round2(annualRevenue * life),
     totalNetOverLife: round2(annualNet * life - initial),
-    score, verdict,
-    cashFlow, scenarios, assumptions,
+    score,
+    verdict,
+    cashFlow,
+    scenarios,
+    assumptions,
   };
 }
 
@@ -208,28 +199,27 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
     }
   }
 
-  // Financial numbers are computed here, deterministically, from user inputs only.
-  const finance = computeFinance(parsed.data);
   const studyDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Amman" }).format(new Date());
-  const hasSalePrice = parsed.data.salePrice !== null && parsed.data.salePrice !== undefined;
+  const budgetText = parsed.data.budget !== null && parsed.data.budget !== undefined
+    ? `ميزانية المستخدم المعلنة: ${parsed.data.budget} ${parsed.data.currency}. يجب أن يقترح النموذج الاستثمار الأولي ضمن هذه الميزانية إن أمكن دون الإخلال بالواقعية؛ وإن كان الحد الأدنى الواقعي للمشروع بهذه المساحة يتجاوز الميزانية فصرّح بذلك في rationale واقترح أصغر نطاق ممكن ضمن الميزانية أو اذكر الفجوة بوضوح.`
+    : `لم يذكر المستخدم ميزانية. اقترح النموذج الأنسب اقتصاديًا للمساحة ونوع المشروع في الدولة.`;
 
   const prompt = [
-    "أنت مستشار جدوى زراعية وخبير أسواق. مهمتك كتابة التحليل النوعي فقط (السوق، الملاءمة الزراعية، المخاطر، الخطوات). الأرقام المالية تُحسب تلقائيًا من بيانات المستخدم ولا تكتب أنت أي رقم تكلفة أو إيراد أو سعر بيع من عندك.",
-    `تاريخ الدراسة ${studyDate}. الدولة: ${parsed.data.country}، المنطقة: ${parsed.data.location}، نوع المشروع: ${parsed.data.projectType}، مصدر المياه: ${parsed.data.waterSource}، المساحة: ${parsed.data.landArea} ${parsed.data.areaUnit}، العملة: ${parsed.data.currency}.`,
-    hasSalePrice
-      ? `سعر البيع الذي أدخله المستخدم هو ${parsed.data.salePrice} ${parsed.data.currency} لكل ${parsed.data.productionUnit || "وحدة"}. في priceBasis اذكر هذا السعر كما هو وبيّن إن كان واقعيًا مقارنة بمعرفتك العامة بالسوق، مع درجة ثقة priceConfidence (عالية/متوسطة/منخفضة). لا تخترع نطاق سعر بديلًا كحقيقة؛ إن ذكرت نطاقًا عامًا فاذكر صراحة أنه مؤشر عام منخفض الدقة ويحتاج تحققًا من أسعار السوق اليوم، وحدّد أساسه.`
-      : `المستخدم لم يدخل سعر بيع. في priceBasis اكتب صراحة: لم يُدخل سعر بيع، لذلك لا توجد أسعار في هذه الدراسة. واجعل priceConfidence = "غير متوفرة". ممنوع اختراع أي سعر أو نطاق سعري.`,
-    "لا تختلق مصادر أو أسعارًا حية أو إحصاءات دقيقة لا تملكها. ميّز دائمًا بين المعلومة العامة والتحليل الخاص بهذا المشروع. لا تطلب من المستخدم أن يسأل خبيرًا بدلًا عن التحليل، لكن اذكر حدود دقة التحليل النوعي بصراحة داخل disclaimer.",
-    `الأرقام المالية المحسوبة من بيانات المستخدم (للاستخدام في الملخص التنفيذي فقط، لا تغيّرها ولا تضف أرقامًا أخرى): ${JSON.stringify({ isComplete: finance.isComplete, missingFields: finance.missingFields, annualRevenue: finance.annualRevenue, annualNetCashFlow: finance.annualNetCashFlow, npv: finance.npv, irrPercent: finance.irrPercent, paybackYears: finance.paybackYears, verdict: finance.verdict })}`,
-    "أعد JSON فقط دون Markdown بالمفاتيح التالية حرفيًا: executiveSummary, market{country,asOf,demand,priceBasis,priceConfidence,channels,timing,competition,trend,strategy}, agronomy{suitability,waterAdvice,seasonNotes}, risks, actions, disclaimer.",
-    "اكتب بالعربية. اجعل executiveSummary مربوطًا بالأرقام المحسوبة المرفقة إن اكتملت، أو صريحًا بأن البيانات المالية ناقصة وتحديدًا ما ينقص. رتّب actions خطوات عملية مرتبة (3 إلى 5).",
-    `ملاحظات المستخدم: ${parsed.data.notes || "لا يوجد"}. الميزانية المذكورة: ${parsed.data.budget ?? "غير مذكورة"}.`,
+    "أنت مستشار جدوى زراعية وخبير أسواق يعمل بالعربية. وظيفتك: اقتراح أفضل نموذج مالي واقعي ومحافظ لهذا المشروع بالذات، ثم كتابة دراسة سوق وملاءمة زراعية ومخاطر وخطوات مرتبطة بهذا النموذج. النموذج المقترح هو نقطة البداية التي سيبني عليها النظام حسابات NPV وIRR وفترة الاسترداد والتعادل تلقائيًا، لذلك يجب أن تكون أرقامه متسقة داخليًا وقابلة للحساب.",
+    `تاريخ الدراسة ${studyDate}. الدولة: ${parsed.data.country}، المنطقة: ${parsed.data.location}، نوع المشروع: ${parsed.data.projectType}، مصدر المياه: ${parsed.data.waterSource}، المساحة: ${parsed.data.landArea} ${parsed.data.areaUnit}، العملة: ${parsed.data.currency}. ${budgetText}`,
+    "في proposedFinance اقترح بالعملة المذكورة وبالأرقام فقط: initialInvestment (تكلفة التأسيس الكاملة للمشروع بهذه المساحة)، annualOperatingCost (تشغيل سنة كاملة: بذور/شتلات، أسمدة، وقود/كهرباء، عمالة، صيانة، تسويق ونقل)، expectedProduction مع productionUnit وproductionPeriod (إنتاج قابل للبيع سنويًا بافتراضات إنتاجية متحفظة واقعية لهذا المحصول والمنطقة والمساحة)، salePrice (سعر بيع الوحدة الواحدة في سوق الدولة)، projectLifeYears، discountRatePercent (معدل خصم مناسب لمخاطر الدولة والنشاط).",
+    "اختر أفضل نموذج: وازن بين واقعية الإنتاجية في المنطقة، وتكلفة التأسيس والتشغيل في الدولة، وسعر البيع المحلي، وحجم المساحة. لا تبالغ في الإنتاج أو السعر ولا تقلل التكاليف لتجميل النتيجة. إن كان النموذج الواقعي يخسر فاقترحه كما هو واشرح في rationale كيف يمكن تحسينه (محصول بديل، مساحة أصغر، بيع مباشر...).",
+    "في basis اذكر أساس كل رقم مقترح باختصار (من أين جاء تقدير التأسيس والتشغيل والإنتاج والسعر، وما الافتراضات). في confidence حدّد ثقتك بالنموذج ككل. في rationale اشرح لماذا هذا النموذج هو الأنسب لهذا المشروع والمساحة والدولة، وأثر الميزانية إن وجدت.",
+    "في market.priceBasis اذكر سعر البيع المقترح نفسه وأساسه ودرجة ثقته. لا تختلق مصادر حية أو إحصاءات دقيقة لا تملكها، وميّز بين المؤشر العام والرقم المقترح للدراسة.",
+    "أعد JSON فقط دون Markdown بالمفاتيح التالية حرفيًا: executiveSummary, market{country,asOf,demand,priceBasis,priceConfidence,channels,timing,competition,trend,strategy}, agronomy{suitability,waterAdvice,seasonNotes}, proposedFinance{initialInvestment,annualOperatingCost,expectedProduction,productionUnit,productionPeriod,salePrice,projectLifeYears,discountRatePercent,basis,confidence,rationale}, risks, actions, disclaimer.",
+    "اكتب بالعربية. اجعل executiveSummary مربوطًا بالنموذج المقترح وبحكم الجدوى المتوقع منه دون اختراع أرقام نتائج إضافية (النظام سيحسب الصافي والاسترداد وNPV وIRR). رتّب actions خطوات عملية (3 إلى 5).",
+    `ملاحظات المستخدم: ${parsed.data.notes || "لا يوجد"}.`,
   ].join("\n");
 
   try {
     const client = createPlatformAiClient();
     if (!client) { res.status(503).json({ error: "AI_NOT_CONFIGURED" }); return; }
-    const completion = await client.chat.completions.create({ model: platformAiModel(), max_completion_tokens: platformAiMaxTokens(), messages: [{ role: "system", content: prompt }, { role: "user", content: "اكتب التحليل النوعي للدراسة الآن وأعد JSON فقط." }] });
+    const completion = await client.chat.completions.create({ model: platformAiModel(), max_completion_tokens: platformAiMaxTokens(), messages: [{ role: "system", content: prompt }, { role: "user", content: "اقترح أفضل نموذج مالي لمشروعي وأعد الدراسة الشاملة كاملة الآن بصيغة JSON فقط." }] });
     const content = completion.choices?.[0]?.message?.content?.trim();
     if (!content) {
       const providerError = "error" in completion ? String((completion as { error?: unknown }).error).slice(0, 240) : "empty response";
@@ -241,7 +231,9 @@ router.post("/economic-feasibility", async (req, res): Promise<void> => {
     let decoded: unknown; try { decoded = JSON.parse(cleaned); } catch { req.log.warn("Economic feasibility AI returned non-JSON"); res.status(503).json({ error: "MARKET_ANALYSIS_UNAVAILABLE" }); return; }
     const result = aiResultSchema.safeParse(decoded);
     if (!result.success) { req.log.warn({ issues: result.error.issues.slice(0, 4) }, "Economic feasibility AI response failed schema validation"); res.status(503).json({ error: "MARKET_ANALYSIS_UNAVAILABLE" }); return; }
-    res.json({ result: { ...result.data, finance } });
+    const finance = computeFinance(result.data.proposedFinance, parsed.data.currency);
+    const { proposedFinance: _proposed, ...rest } = result.data;
+    res.json({ result: { ...rest, finance } });
   } catch (error) {
     req.log.error({ requestId: req.id, errorName: error instanceof Error ? error.name : "unknown" }, "Economic feasibility AI request failed");
     res.status(503).json({ error: "MARKET_ANALYSIS_UNAVAILABLE" });
