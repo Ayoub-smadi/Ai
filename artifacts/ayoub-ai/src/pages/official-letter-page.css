@@ -423,3 +423,21 @@
 .official-letter-page-row-actions{display:inline-flex;flex-wrap:wrap;gap:6px}
 .official-letter-pages-manager .official-letter-add-image{display:inline-flex;align-items:center;gap:5px;width:auto;cursor:pointer}
 @media (max-width:600px){.official-letter-manager-head{flex-direction:column}.official-letter-section-row,.official-letter-page-row{flex-direction:column;align-items:flex-start}.official-letter-page-row-actions .btn,.official-letter-page-row-actions .official-letter-add-image{flex:1;justify-content:center}}
+
+/* Additional pages: same typography as first-page body, with visible page framing while editing */
+.official-letter-canvas-block--text textarea{font-family:'Times New Roman','Noto Sans Arabic',Tahoma,serif;font-size:16pt;line-height:1.5;text-align:justify;color:#1f2937;padding:6px 8px}
+.official-letter-rich-list{margin:0 0 .13in;padding:0 22px 0 0;list-style:none}
+.official-letter-rich-list li{position:relative;margin:0 0 .07in;line-height:1.5}
+.official-letter-rich-list li:before{content:'';position:absolute;right:-16px;top:.52em;width:6px;height:6px;border-radius:50%;background:#175b78}
+.official-letter-rich-list--ordered{counter-reset:letter-item;list-style:none}
+.official-letter-rich-list--ordered li:before{counter-increment:letter-item;content:counter(letter-item) '.';position:absolute;right:-20px;top:0;width:auto;height:auto;border-radius:0;background:none;color:#175b78;font-weight:700}
+.official-letter-paper-scroll{display:grid;gap:18px;background:#e9efe9;padding:18px}
+.official-letter-paper{display:grid;gap:18px}
+.official-letter-export-page{box-shadow:0 6px 24px #12231a26,0 0 0 1px #d7e2d7}
+.official-letter-additional-page{background:linear-gradient(#ffffff,#fbfdfb)}
+.official-letter-page-chip{position:absolute;top:10px;left:12px;z-index:20;padding:3px 10px;border-radius:999px;background:#175b78;color:#fff;font:700 10px Tahoma,sans-serif;box-shadow:0 2px 8px #12231a30}
+.official-letter-exporting .official-letter-page-chip{display:none!important}
+.official-letter-additional-header{background:#f1f4f4;border:1px solid #d7dede;border-bottom:2px solid #6fa83a;padding:.1in .14in;margin-bottom:.08in}
+.official-letter-additional-content .official-letter-canvas-block--text{background:#ffffff}
+.official-letter-additional-content .official-letter-canvas-block--text textarea{text-align:justify}
+@media print{.official-letter-page-chip{display:none!important}.official-letter-export-page{box-shadow:none}}
