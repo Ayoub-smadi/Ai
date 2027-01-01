@@ -94,8 +94,5 @@
   .experience-history-open{font-size:9px}
 }
 
-/* "إلى الآن" toggle beside the end-date field */
-.experience-until-now{align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:5px 12px;border:1px solid #315c3c;border-radius:8px;background:#fff;color:#315c3c;font:700 11px inherit;cursor:pointer;transition:background .18s,color .18s}
-.experience-until-now:hover{background:#eaf3e8}
-.experience-until-now.is-active{background:#315c3c;color:#fff}
+/* Static "حتى الآن" display replacing the end-date field */
 .experience-end-current{display:flex;align-items:center;min-height:38px;padding:10px 11px;border:1px solid #d6e1d7;border-radius:9px;background:#f7fbf6;color:#315c3c;font-size:12px;font-weight:700;box-sizing:border-box}
