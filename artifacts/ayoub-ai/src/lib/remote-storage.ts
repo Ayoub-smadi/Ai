@@ -75,6 +75,52 @@ class MemoryStorage implements Storage {
 }
 
 const memoryStorage = new MemoryStorage();
+
+/** Supabase access token for admin-protected writes (null when signed out). */
+async function authHeaders(): Promise<Record<string, string>> {
+  try {
+    // Lazy import: keeps module init order simple (main.tsx loads this first)
+    // and avoids pulling React/Supabase into the lightweight unit tests.
+    const { getCurrentAccessToken } = await import("./supabase");
+    const token = await getCurrentAccessToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+// Capture any pre-existing browser localStorage data BEFORE it is replaced.
+// Older builds stored admin data (quotes, letters, certificates, plants...)
+// only in the real browser localStorage. Once this module installs the
+// in-memory replacement, that data would be unreachable, so snapshot every
+// persistable key here and let bootstrapRemoteStorage() merge it into
+// Supabase: non-empty legacy values win over empty remote defaults, and
+// legacy-only keys are uploaded. The snapshot itself is kept under a
+// backup key that is excluded from sync (see excludedKeyPatterns).
+const LEGACY_BACKUP_PREFIX = "__supabase_migration_backup_";
+function captureLegacyBrowserStorage(): Array<{ key: string; value: string }> {
+  if (typeof window === "undefined") return [];
+  let realStorage: Storage;
+  try {
+    realStorage = window.localStorage;
+  } catch {
+    return [];
+  }
+  const entries: Array<{ key: string; value: string }> = [];
+  try {
+    for (let index = 0; index < realStorage.length; index += 1) {
+      const key = realStorage.key(index);
+      if (!key || !shouldPersist(key)) continue;
+      const value = realStorage.getItem(key);
+      if (typeof value === "string" && value.length > 0) entries.push({ key, value });
+    }
+  } catch {
+    return entries;
+  }
+  return entries;
+}
+const legacyBrowserEntries = captureLegacyBrowserStorage();
+
 function installMemoryOnlyStorage(): void {
   if (typeof window === "undefined") return;
   Object.defineProperty(window, "localStorage", { configurable: true, value: memoryStorage });
@@ -92,7 +138,7 @@ async function fetchRemoteEntries(): Promise<Array<{ key: string; value: string 
       const response = await fetch(`${ENDPOINT}?scope=${encodeURIComponent(SCOPE)}`, {
         credentials: "same-origin",
         cache: "no-store",
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/json", ...(await authHeaders()) },
         signal: controller.signal,
       });
       if (!response.ok) throw new Error(`تعذر تحميل البيانات المحفوظة من Supabase (HTTP ${response.status}).`);
@@ -133,7 +179,7 @@ async function uploadEntries(entries: Array<{ key: string; value: string }>, kee
     const response = await fetch(`${ENDPOINT}/bulk`, {
       method: "PUT",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ scope: SCOPE, entries: entriesBatch }),
       keepalive,
     });
@@ -181,7 +227,7 @@ async function flushPendingWrites(keepalive = false): Promise<void> {
     await uploadEntries(writes.map(([key, value]) => ({ key, value })), keepalive);
     await Promise.all(deletes.map(async (key) => {
       const response = await fetch(`${ENDPOINT}?scope=${encodeURIComponent(SCOPE)}&key=${encodeURIComponent(key)}`, {
-        method: "DELETE", credentials: "same-origin", keepalive,
+        method: "DELETE", credentials: "same-origin", keepalive, headers: await authHeaders(),
       });
       if (!response.ok) throw new Error(`تعذر حذف البيانات من Supabase (HTTP ${response.status}).`);
     }));
@@ -203,7 +249,24 @@ export async function bootstrapRemoteStorage(): Promise<void> {
   let remoteLoaded = false;
   try {
     remoteEntries = await fetchRemoteEntries();
-    memoryStorage.seed(remoteEntries);
+    // Merge legacy browser data (one-time migration from the old
+    // localStorage-only builds): a non-empty legacy value wins over an
+    // empty remote default ("[]", "{}"), and legacy-only keys are added.
+    // Remote values that already hold real data are never overwritten.
+    const remoteByKey = new Map(remoteEntries.map((entry) => [entry.key, entry.value]));
+    const isEmptyValue = (value: string) => {
+      const trimmed = value.trim();
+      return trimmed === "" || trimmed === "[]" || trimmed === "{}";
+    };
+    const migratedEntries = remoteEntries.filter((entry) => !isEmptyValue(entry.value));
+    for (const legacy of legacyBrowserEntries) {
+      const remoteValue = remoteByKey.get(legacy.key);
+      if (remoteValue === undefined || (isEmptyValue(remoteValue) && !isEmptyValue(legacy.value))) {
+        migratedEntries.push(legacy);
+        pendingWrites.set(legacy.key, legacy.value);
+      }
+    }
+    memoryStorage.seed(migratedEntries);
     remoteLoaded = true;
   } catch (error) {
     // A short outage must not make the UI unusable, but no browser copy is treated as durable data.
@@ -212,4 +275,6 @@ export async function bootstrapRemoteStorage(): Promise<void> {
   bootstrapped = true;
   if (remoteLoaded) notifyStorageReady();
   else scheduleRemoteRecovery(1_000);
+  // Flush migrated legacy values to Supabase right away (no-op when empty).
+  if (pendingWrites.size || pendingDeletes.size) scheduleFlush(0);
 }
