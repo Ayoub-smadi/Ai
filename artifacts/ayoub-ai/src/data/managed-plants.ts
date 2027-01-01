@@ -1,5 +1,28 @@
 import { quoteCatalogItems, type QuoteCatalogCategory, type QuoteCatalogItem } from './quote-catalog';
 
+export type ManagedPlantDisease = {
+  /** Disease name in Arabic (shown as the card title). */
+  nameAr: string;
+  /** Disease name in English (fallback title). */
+  nameEn?: string;
+  /** Causal agent, e.g. "Fusarium oxysporum" (shown in Latin). */
+  pathogen?: string;
+  /** Possible signs/symptoms in Arabic. */
+  signsAr?: string;
+  /** Possible signs/symptoms in English. */
+  signsEn?: string;
+  /** Management/prevention guidance in Arabic. */
+  managementAr?: string;
+  /** Management/prevention guidance in English. */
+  managementEn?: string;
+  /** Reference photo of the symptoms (URL or uploaded Supabase Storage URL). */
+  image?: string;
+  /** Photo credit/caption. */
+  imageCaption?: string;
+  /** Link to the photo/disease reference source. */
+  sourceUrl?: string;
+};
+
 export type ManagedPlant = QuoteCatalogItem & {
   scientificName: string;
   landscapeIcon?: string;
@@ -9,6 +32,8 @@ export type ManagedPlant = QuoteCatalogItem & {
   preferredClimateEn?: string;
   soilTypeAr?: string;
   soilTypeEn?: string;
+  /** Possible diseases with symptom photos, shown on the public plant page. */
+  diseases?: ManagedPlantDisease[];
 };
 export type ManagedPlantCategory = Pick<QuoteCatalogItem, 'categoryId' | 'categoryAr' | 'categoryEn'> & { icon: QuoteCatalogCategory['icon']; accent: string };
 

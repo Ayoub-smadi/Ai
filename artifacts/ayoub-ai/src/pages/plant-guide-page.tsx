@@ -16,7 +16,7 @@ const safeFilename = (value: string) => value.normalize('NFKC').replace(/[^\p{L}
 
 type GuidePlant = Pick<ManagedPlant,
   'id' | 'nameAr' | 'nameEn' | 'scientificName' | 'categoryAr' | 'descriptionAr' | 'descriptionEn' | 'image' |
-  'plantingSeasonAr' | 'plantingSeasonEn' | 'preferredClimateAr' | 'preferredClimateEn' | 'soilTypeAr' | 'soilTypeEn'> & {
+  'plantingSeasonAr' | 'plantingSeasonEn' | 'preferredClimateAr' | 'preferredClimateEn' | 'soilTypeAr' | 'soilTypeEn' | 'diseases'> & {
     imageUrl: string;
   };
 
@@ -37,6 +37,7 @@ function mapManagedPlant(plant: ManagedPlant): GuidePlant {
     preferredClimateEn: plant.preferredClimateEn,
     soilTypeAr: plant.soilTypeAr,
     soilTypeEn: plant.soilTypeEn,
+    diseases: plant.diseases,
   };
 }
 
@@ -247,6 +248,8 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
   const description = isArabic ? plant.descriptionAr : plant.descriptionEn;
   const careFields = careFieldsFor(plant, lang);
   const isPassionFruit = plant.id === 'd28d99c6-3f76-4cb2-91e5-913b555ec5f7' || normalize(plant.scientificName || '').includes('passiflora edulis');
+  const genericDiseases = (plant.diseases || []).filter((disease) => (disease.nameAr || '').trim() || (disease.nameEn || '').trim());
+  const showHardcodedPassionDiseases = isPassionFruit && genericDiseases.length === 0;
   const downloadCard = async () => {
     if (!cardRef.current || downloading) return;
     setDownloading(true);
@@ -313,7 +316,22 @@ export function PlantDetailPage({ lang }: { lang: GuideLanguage }) {
 
     {careFields.length > 0 && <section className="plant-detail-section plant-entered-care"><div className="plant-detail-section-heading"><span className="plant-guide-kicker"><Sprout size={14} /> {isArabic ? 'معلومات العناية' : 'Plant care'}</span><h2>{isArabic ? 'معلومات الزراعة' : 'Growing information'}</h2></div><div className="plant-care-field-grid">{careFields.map((field) => <article key={field.key}><h3>{field.label}</h3><p dir={lang}>{field.value}</p></article>)}</div></section>}
 
-    {isPassionFruit && <section className="plant-detail-section plant-diseases-section">
+    {genericDiseases.length > 0 && <section className="plant-detail-section plant-diseases-section">
+      <div className="plant-detail-section-heading"><span className="plant-guide-kicker"><ShieldAlert size={14} /> {isArabic ? 'الوقاية وإدارة الأمراض' : 'Disease prevention and management'}</span><h2>{isArabic ? `أمراض محتملة في ${plant.nameAr}` : `Possible diseases of ${plant.nameEn || plant.nameAr}`}</h2><p>{isArabic ? 'ملخص إرشادي عام؛ وجود الأعراض لا يؤكد المرض وحده.' : 'General guidance; symptoms alone do not confirm a disease.'}</p></div>
+      <div className="plant-disease-grid">{genericDiseases.map((disease, index) => {
+        const title = (isArabic ? disease.nameAr || disease.nameEn : disease.nameEn || disease.nameAr) || '';
+        const signs = (isArabic ? disease.signsAr || disease.signsEn : disease.signsEn || disease.signsAr) || '';
+        const management = (isArabic ? disease.managementAr || disease.managementEn : disease.managementEn || disease.managementAr) || '';
+        const imageUrl = disease.image ? resolveQuoteRequestImage(disease.image) || disease.image : '';
+        return <article className="plant-disease-card" key={`${title}-${index}`}>
+          {imageUrl && <figure><img src={imageUrl} alt={title} loading="lazy" />{(disease.imageCaption || disease.sourceUrl) && <figcaption>{disease.imageCaption && <span>{disease.imageCaption}</span>}{disease.sourceUrl && <a href={disease.sourceUrl} target="_blank" rel="noreferrer">{isArabic ? 'مرجع الصورة' : 'Image source'}</a>}</figcaption>}</figure>}
+          <div className="plant-disease-copy"><h3>{title}</h3>{disease.pathogen && <p className="plant-disease-pathogen" dir="ltr">{disease.pathogen}</p>}{signs && <p><strong>{isArabic ? 'علامات محتملة: ' : 'Possible signs: '}</strong>{signs}</p>}{management && <p><strong>{isArabic ? 'الإدارة: ' : 'Management: '}</strong>{management}</p>}</div>
+        </article>;
+      })}</div>
+      <aside className="plant-disease-caution" role="note"><ShieldAlert size={18} /><p>{isArabic ? 'صور الأعراض ليست تشخيصًا لنبتتك؛ أمراض النبات ونقص العناصر والإجهاد المائي قد تتشابه. اعزل العينة أو صوّرها بوضوح واطلب فحص مختص/مختبر عند الاشتباه. لا تخلط مبيدات ولا تعتمد جرعة قبل تشخيص وتحقق من التسجيل والملصق المحلي.' : 'These reference photos do not diagnose your plant; disease, nutrient disorders, and water stress can look alike. Seek expert or laboratory assessment when concerned. Do not mix pesticides or use a dose without diagnosis and checking local registration and label directions.'}</p></aside>
+    </section>}
+
+    {showHardcodedPassionDiseases && <section className="plant-detail-section plant-diseases-section">
       <div className="plant-detail-section-heading"><span className="plant-guide-kicker"><ShieldAlert size={14} /> {isArabic ? 'الوقاية وإدارة الأمراض' : 'Disease prevention and management'}</span><h2>{isArabic ? 'أمراض محتملة في مس فلورا' : 'Possible diseases of passion fruit'}</h2><p>{isArabic ? 'ملخص إرشادي عام مستند إلى UF/IFAS؛ وجود الأعراض لا يؤكد المرض.' : 'General guidance based on UF/IFAS; symptoms alone do not confirm a disease.'}</p></div>
       <div className="plant-disease-grid">{PASSION_FRUIT_DISEASES.map((disease) => <article className="plant-disease-card" key={disease.key}>
         <figure><img src={disease.image} alt={disease.alt[lang]} loading="lazy" /><figcaption><span>{disease.caption[lang]}</span><a href={disease.source} target="_blank" rel="noreferrer">{isArabic ? 'مرجع الصورة' : 'Image source'}</a></figcaption></figure>
