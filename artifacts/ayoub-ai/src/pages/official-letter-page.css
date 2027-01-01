@@ -456,3 +456,12 @@
 .official-letter-preview-panel{position:sticky;top:12px;display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
 .official-letter-paper-scroll{flex:1;min-height:0;overflow:auto}
 @media (max-width:1100px){.official-letter-preview-panel{position:static;max-height:none}.official-letter-paper-scroll{overflow:visible}}
+
+/* Per-page body text field + preview (same look as first-page نص الكتاب) */
+.official-letter-page-row{flex-direction:column;align-items:stretch}
+.official-letter-page-text-field{display:grid;gap:6px;color:#637566;font-size:11px}
+.official-letter-page-text-field textarea{box-sizing:border-box;width:100%;border:1px solid #d9e5d8;border-radius:7px;background:#fbfdfb;padding:10px;color:#294530;outline:none;font:inherit;font-size:12px;line-height:1.8;resize:vertical}
+.official-letter-page-text-field textarea:focus{border-color:#6c9a6d;box-shadow:0 0 0 3px #6c9a6d1c}
+.official-letter-page-body{padding:.28in .65in 0;color:#1f2937;font-size:16pt;line-height:1.34;text-align:justify;font-family:'Times New Roman','Noto Sans Arabic',Tahoma,serif}
+.official-letter-page-body p{margin:0 0 .13in;text-indent:.12in}
+.official-letter-page-body .official-letter-rich-list li{text-indent:0}
