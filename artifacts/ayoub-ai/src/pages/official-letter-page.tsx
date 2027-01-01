@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, FileText, LayoutDashboard, MoveHorizontal, MoveVertical, RotateCcw, Save, Trash2, Underline, X } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, FileText, ImagePlus, LayoutDashboard, MoveHorizontal, MoveVertical, Plus, RotateCcw, Save, Trash2, Type, Underline, X } from 'lucide-react';
 import { Link } from 'wouter';
 import { createAdminDocumentId, dateBasedDocumentNumber, migrateLegacyDocumentNumber } from '@/lib/admin-document-storage';
 import './official-letter-page.css';
@@ -39,6 +39,7 @@ type OfficialLetterDraft = {
   closing: string;
   signatureLabel: string;
   footerName: string;
+  hiddenSections?: string[];
 };
 
 type SavedOfficialLetter = OfficialLetterDraft & { id: string; savedAt: string };
@@ -71,7 +72,21 @@ const DEFAULT_LETTER: OfficialLetterDraft = {
   closing: 'وتفضلوا بقبول فائق الاحترام والتقدير....',
   signatureLabel: 'التوقيع والختم',
   footerName: 'مؤسسة القادري الزراعية',
+  hiddenSections: [],
 };
+
+const LETTER_SECTIONS: { key: string; label: string }[] = [
+  { key: 'header', label: 'رأس الكتاب (المؤسسة والتاريخ)' },
+  { key: 'title', label: 'عنوان الكتاب' },
+  { key: 'recipient', label: 'الجهة الموجّه إليها' },
+  { key: 'attention', label: 'عناية' },
+  { key: 'projectSite', label: 'موقع المشروع' },
+  { key: 'projectName', label: 'المشروع' },
+  { key: 'greeting', label: 'التحية' },
+  { key: 'body', label: 'نص الكتاب' },
+  { key: 'closing', label: 'عبارة الختام' },
+  { key: 'signature', label: 'التوقيع والختم' },
+];
 
 function asImages(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((image): image is string => typeof image === 'string') : [];
@@ -168,6 +183,27 @@ export default function OfficialLetterPage() {
     setForm((current) => ({ ...current, pages: updater(current.pages) }));
     setStatus('');
   };
+
+  const hiddenSections = form.hiddenSections || [];
+  const isHidden = (key: string) => hiddenSections.includes(key);
+  const toggleSection = (key: string) => {
+    setForm((current) => {
+      const currentHidden = current.hiddenSections || [];
+      return { ...current, hiddenSections: currentHidden.includes(key) ? currentHidden.filter((item) => item !== key) : [...currentHidden, key] };
+    });
+    setStatus('');
+  };
+  const isHeaderSectionHidden = (key: string) => key === 'project' ? (isHidden('projectSite') && isHidden('projectName')) : isHidden(key);
+  const headerHeights: Record<string, number> = { header: 0.54, title: 0.42, recipient: 0.47, attention: 0.53, project: 1.06 };
+  const topFor = (key: string, originalTop: number) => {
+    let offset = 0;
+    for (const above of ['header', 'title', 'recipient', 'attention', 'project']) {
+      if (above === key) break;
+      if (isHeaderSectionHidden(above)) offset += headerHeights[above];
+    }
+    return Math.max(0.35, originalTop - offset);
+  };
+  const contentTop = Math.max(0.65, 3.98 - ['header', 'title', 'recipient', 'attention', 'project'].reduce((sum, key) => sum + (isHeaderSectionHidden(key) ? headerHeights[key] : 0), 0));
 
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const blockKey = (pageId: string, blockId: string) => `${pageId}:${blockId}`;
@@ -269,6 +305,23 @@ export default function OfficialLetterPage() {
 
   const updateTextBlock = (pageId: string, blockId: string, text: string) => updatePages((pages) => pages.map((page) => page.id === pageId ? { ...page, blocks: page.blocks.map((block) => block.id === blockId ? { ...block, text } : block) } : page));
 
+  const addPage = () => {
+    updatePages((pages) => [...pages, { id: makeId('page'), blocks: [] }]);
+    setStatus('تمت إضافة صفحة جديدة. قسم الختام والتوقيع والختم يظهر في آخر صفحة فقط.');
+  };
+  const removePage = (pageId: string) => {
+    updatePages((pages) => pages.length > 1 ? pages.filter((page) => page.id !== pageId) : pages);
+    setSelectedKeys((current) => current.filter((key) => !key.startsWith(`${pageId}:`)));
+  };
+  const insertTextBlock = (pageId: string) => {
+    updatePages((pages) => pages.map((page, pageIndex) => page.id === pageId ? { ...page, blocks: [...page.blocks, normalizeBlock({ type: 'text', text: 'نص جديد' }, pageIndex, page.blocks.length)] } : page));
+  };
+  const addImagesToPage = async (pageId: string, files: FileList | null) => {
+    if (!files?.length) return;
+    const images = await Promise.all(Array.from(files).map((file) => new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result || '')); reader.onerror = reject; reader.readAsDataURL(file); })));
+    updatePages((pages) => pages.map((page, pageIndex) => page.id === pageId ? { ...page, blocks: [...page.blocks, normalizeBlock({ type: 'images', images: images.filter(Boolean) }, pageIndex, page.blocks.length)] } : page));
+  };
+
   const openSaved = (record: SavedOfficialLetter) => {
     const { id: _id, savedAt: _savedAt, ...draft } = record;
     setForm({ ...DEFAULT_LETTER, ...draft, pages: migrateLegacyPages(record) });
@@ -339,16 +392,15 @@ export default function OfficialLetterPage() {
   };
 
   const renderLetterHeader = (pageNumber?: number) => <>
-    <div className="official-letter-top-rule" />
-    <header className="official-letter-header-row"><strong>{form.institution || '—'}</strong><span><b>التاريخ:</b> {formattedDate(form.date)}</span></header>
-    <h2 className="official-letter-title"><span className="official-letter-title-text">{form.title || '—'}</span></h2>
-    <div className="official-letter-recipient"><b>إلى :</b><span>{form.recipient || '—'}</span></div>
-    <div className="official-letter-attention"><b>{form.attentionLabel || '—'} :</b><span>{form.attention || '—'}</span></div>
-    <div className="official-letter-project-grid"><div><b>موقع المشروع</b><span>{form.projectSite || '—'}</span></div><div><b>المشروع</b><span>{form.projectName || '—'}</span></div></div>
+    {!isHidden('header') && <><div className="official-letter-top-rule" style={{ top: `${topFor('header', 0.94)}in` }} /><header className="official-letter-header-row" style={{ top: `${topFor('header', 0.96)}in` }}><strong>{form.institution || '—'}</strong><span><b>التاريخ:</b> {formattedDate(form.date)}</span></header></>}
+    {!isHidden('title') && <h2 className="official-letter-title" style={{ top: `${topFor('title', 1.5)}in` }}><span className="official-letter-title-text">{form.title || '—'}</span></h2>}
+    {!isHidden('recipient') && <div className="official-letter-recipient" style={{ top: `${topFor('recipient', 1.92)}in` }}><b>إلى :</b><span>{form.recipient || '—'}</span></div>}
+    {!isHidden('attention') && <div className="official-letter-attention" style={{ top: `${topFor('attention', 2.39)}in` }}><b>{form.attentionLabel || '—'} :</b><span>{form.attention || '—'}</span></div>}
+    {!(isHidden('projectSite') && isHidden('projectName')) && <div className="official-letter-project-grid" style={{ top: `${topFor('project', 2.92)}in`, gridTemplateColumns: `${!isHidden('projectSite') && !isHidden('projectName') ? '1fr 1fr' : '1fr'}` }}>{!isHidden('projectSite') && <div><b>موقع المشروع</b><span>{form.projectSite || '—'}</span></div>}{!isHidden('projectName') && <div><b>المشروع</b><span>{form.projectName || '—'}</span></div>}</div>}
     {pageNumber && <span className="official-letter-page-number">صفحة {pageNumber}</span>}
   </>;
 
-  const renderClosingSignature = () => <><p className="official-letter-closing">{form.closing || '—'}</p><footer className="official-letter-signature"><strong>{form.signatureLabel || '—'}</strong><img src="/official-letter-signature.jpg" alt="التوقيع والختم" /><b>{form.footerName || '—'}</b></footer></>;
+  const renderClosingSignature = () => <>{!isHidden('closing') && <p className="official-letter-closing">{form.closing || '—'}</p>}{!isHidden('signature') && <footer className="official-letter-signature"><strong>{form.signatureLabel || '—'}</strong><img src="/official-letter-signature.jpg" alt="التوقيع والختم" /><b>{form.footerName || '—'}</b></footer>}</>;
 
   const renderCanvasBlocks = (blocks: LetterBlock[], pageIndex: number) => <div className="official-letter-free-layer">{blocks.map((block, index) => {
     const position = block.position || defaultBlockPosition(pageIndex, index, block.type);
@@ -364,8 +416,10 @@ export default function OfficialLetterPage() {
     <div className="admin-head"><div><div className="eyebrow">QADRI AI / OFFICIAL LETTERS</div><h1>الكتب الرسمية</h1><p className="page-desc"></p></div><div className="admin-head-actions"><button className="btn" type="button" onClick={downloadPdf} disabled={pdfBusy}><FileDown size={14} />{pdfMode === 'multi' ? 'جاري تجهيز PDF...' : 'تنزيل PDF متعدد الصفحات'}</button><button className="btn secondary" type="button" onClick={downloadSinglePagePdf} disabled={pdfBusy}><FileDown size={14} />{pdfMode === 'single' ? 'جاري تجهيز صفحة واحدة...' : 'تنزيل PDF صفحة واحدة'}</button><button className="btn secondary" type="button" onClick={() => { setForm({ ...DEFAULT_LETTER }); setStatus('تمت استعادة بيانات النموذج المرفق.'); }}><RotateCcw size={14} />استعادة النموذج</button><Link className="btn secondary" href="/admin"><LayoutDashboard size={14} />لوحة التحكم</Link></div></div>
     <div className="official-letter-workspace">
       <form className="panel official-letter-form" onSubmit={saveLetter}><div className="official-letter-form-head"><div><span className="eyebrow">DOCUMENT BUILDER</span><h2>بيانات الكتاب والصفحات</h2></div><span className="operations-live-dot">معاينة مباشرة</span></div>
-        <div className="official-letter-fields"><label>التاريخ<input type="date" value={form.date} onChange={(event) => update('date', event.target.value)} /></label><label>اسم المؤسسة<input value={form.institution} onChange={(event) => update('institution', event.target.value)} /></label><label className="official-letter-field-wide">عنوان الكتاب<input value={form.title} onChange={(event) => update('title', event.target.value)} /></label><label className="official-letter-field-wide">الجهة الموجّه إليها<input value={form.recipient} onChange={(event) => update('recipient', event.target.value)} /></label><label>تسمية عناية<input value={form.attentionLabel} onChange={(event) => update('attentionLabel', event.target.value)} /></label><label className="official-letter-field-wide">الاسم بعد عناية<input value={form.attention} onChange={(event) => update('attention', event.target.value)} /></label><label>موقع المشروع<input value={form.projectSite} onChange={(event) => update('projectSite', event.target.value)} /></label><label>اسم المشروع<input value={form.projectName} onChange={(event) => update('projectName', event.target.value)} /></label><label className="official-letter-field-wide">التحية<input value={form.greeting} onChange={(event) => update('greeting', event.target.value)} /></label><label className="official-letter-field-wide">نص الكتاب<textarea rows={12} value={form.body} onChange={(event) => update('body', event.target.value)} /></label></div>
-                <div className="official-letter-fields"><label className="official-letter-field-wide">عبارة الختام<input value={form.closing} onChange={(event) => update('closing', event.target.value)} /></label><label>تسمية التوقيع والختم<input value={form.signatureLabel} onChange={(event) => update('signatureLabel', event.target.value)} /></label><label>الاسم أسفل التوقيع<input value={form.footerName} onChange={(event) => update('footerName', event.target.value)} /></label></div>
+        <div className="official-letter-fields">{!isHidden('header') && <label>التاريخ<input type="date" value={form.date} onChange={(event) => update('date', event.target.value)} /></label>}{!isHidden('header') && <label>اسم المؤسسة<input value={form.institution} onChange={(event) => update('institution', event.target.value)} /></label>}{!isHidden('title') && <label className="official-letter-field-wide">عنوان الكتاب<input value={form.title} onChange={(event) => update('title', event.target.value)} /></label>}{!isHidden('recipient') && <label className="official-letter-field-wide">الجهة الموجّه إليها<input value={form.recipient} onChange={(event) => update('recipient', event.target.value)} /></label>}{!isHidden('attention') && <label>تسمية عناية<input value={form.attentionLabel} onChange={(event) => update('attentionLabel', event.target.value)} /></label>}{!isHidden('attention') && <label className="official-letter-field-wide">الاسم بعد عناية<input value={form.attention} onChange={(event) => update('attention', event.target.value)} /></label>}{!isHidden('projectSite') && <label>موقع المشروع<input value={form.projectSite} onChange={(event) => update('projectSite', event.target.value)} /></label>}{!isHidden('projectName') && <label>اسم المشروع<input value={form.projectName} onChange={(event) => update('projectName', event.target.value)} /></label>}{!isHidden('greeting') && <label className="official-letter-field-wide">التحية<input value={form.greeting} onChange={(event) => update('greeting', event.target.value)} /></label>}{!isHidden('body') && <label className="official-letter-field-wide">نص الكتاب<textarea rows={12} value={form.body} onChange={(event) => update('body', event.target.value)} /></label>}</div>
+                <div className="official-letter-fields">{!isHidden('closing') && <label className="official-letter-field-wide">عبارة الختام<input value={form.closing} onChange={(event) => update('closing', event.target.value)} /></label>}{!isHidden('signature') && <label>تسمية التوقيع والختم<input value={form.signatureLabel} onChange={(event) => update('signatureLabel', event.target.value)} /></label>}{!isHidden('signature') && <label>الاسم أسفل التوقيع<input value={form.footerName} onChange={(event) => update('footerName', event.target.value)} /></label>}</div>
+        <section className="official-letter-sections-manager"><div className="official-letter-manager-head"><div><strong>أقسام الصفحة</strong><small>احذف أي قسم من الصفحة كاملًا، أو استرجعه من هنا.</small></div></div><div className="official-letter-section-rows">{LETTER_SECTIONS.map((section) => <div className={`official-letter-section-row${isHidden(section.key) ? ' is-hidden' : ''}`} key={section.key}><span>{section.label}</span><button type="button" className="btn secondary small" onClick={() => toggleSection(section.key)}>{isHidden(section.key) ? 'استرجاع القسم' : 'حذف القسم'}</button></div>)}</div></section>
+        <section className="official-letter-pages-manager"><div className="official-letter-manager-head"><div><strong>الصفحات</strong><small>أضف صفحات واحذف أي صفحة إضافية. عبارة الختام والتوقيع والختم تظهر في آخر صفحة فقط.</small></div><button type="button" className="btn secondary small" onClick={addPage}><Plus size={13} />إضافة صفحة</button></div><div className="official-letter-page-rows">{form.pages.map((page, pageIndex) => <div className="official-letter-page-row" key={page.id}><span className="official-letter-page-row-title">صفحة {pageIndex + 1}{pageIndex === form.pages.length - 1 && form.pages.length > 1 ? <b className="official-letter-last-page-badge">آخر صفحة</b> : null}</span><span className="official-letter-page-row-actions"><button type="button" className="btn secondary small" onClick={() => insertTextBlock(page.id)}><Type size={13} />إضافة نص</button><label className="btn secondary small official-letter-add-image"><ImagePlus size={13} />إضافة صور<input className="official-letter-file-input" type="file" accept="image/*" multiple onChange={(event) => { void addImagesToPage(page.id, event.target.files); event.target.value = ''; }} /></label>{pageIndex > 0 && <button type="button" className="btn secondary small" onClick={() => removePage(page.id)}><Trash2 size={13} />حذف الصفحة</button>}</span></div>)}</div></section>
         {status && <p className="official-letter-status" role="status">{status}</p>}<button className="btn official-letter-save" type="submit"><Save size={14} />حفظ الكتاب</button>
         <section className="official-letter-history"><div className="official-letter-history-head"><h2>الكتب المحفوظة</h2><span>{saved.length}</span></div>{saved.length ? saved.map((record) => <button type="button" className="official-letter-record" key={record.id} onClick={() => openSaved(record)}><span className="official-letter-record-icon"><FileText size={15} /></span><span className="official-letter-record-copy"><strong>{record.title || 'كتاب رسمي'}</strong><small>{record.number} · {record.recipient || 'بدون جهة'} · {formattedDate(record.date)}</small></span><span className="official-letter-open">فتح</span></button>) : <p className="operations-empty">لا توجد كتب محفوظة بعد.</p>}</section>
       </form>
@@ -382,7 +436,7 @@ export default function OfficialLetterPage() {
           <button type="button" className="btn secondary small" onClick={() => formatSelected({ fontWeight: 'bold' })} disabled={!selectedEntries.some(({ block }) => block.type === 'text')}><Bold size={13} /></button>
           <button type="button" className="btn secondary small" onClick={() => formatSelected({ textDecoration: 'underline' })} disabled={!selectedEntries.some(({ block }) => block.type === 'text')}><Underline size={13} /></button>
           <button type="button" className="btn secondary small" onClick={() => alignSelected('right')}><AlignRight size={13} /></button><button type="button" className="btn secondary small" onClick={() => alignSelected('center')}><AlignCenter size={13} /></button><button type="button" className="btn secondary small" onClick={() => alignSelected('left')}><AlignLeft size={13} /></button>
-        </div><div className="official-letter-paper-scroll"><article className="official-letter-paper" ref={paperRef}><section className="official-letter-export-page official-letter-first-page">{renderLetterHeader()}<section className="official-letter-content"><p className="official-letter-greeting">{form.greeting || '—'}</p><div className="official-letter-body">{paragraphs(form.body).length ? paragraphs(form.body).map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 12)}`}>{paragraph}</p>) : <p>اكتب نص الكتاب ليظهر هنا.</p>}</div></section>{renderCanvasBlocks(firstPageBlocks, 0)}{form.pages.length === 1 && <div className="official-letter-last-page-footer">{renderClosingSignature()}</div>}</section>{form.pages.slice(1).map((page, pageIndex) => <section className="official-letter-export-page official-letter-additional-page" key={page.id}><div className="official-letter-additional-header"><strong>{form.institution || '—'}</strong><span>صفحة {pageIndex + 2}</span></div><div className="official-letter-additional-content">{renderCanvasBlocks(page.blocks, pageIndex + 1)}</div>{pageIndex === form.pages.length - 2 && <div className="official-letter-additional-page-footer">{renderClosingSignature()}</div>}</section>)}</article></div></section>
+        </div><div className="official-letter-paper-scroll"><article className="official-letter-paper" ref={paperRef}><section className="official-letter-export-page official-letter-first-page">{renderLetterHeader()}<section className="official-letter-content" style={{ paddingTop: `${contentTop}in` }}>{!isHidden('greeting') && <p className="official-letter-greeting">{form.greeting || '—'}</p>}{!isHidden('body') && <div className="official-letter-body">{paragraphs(form.body).length ? paragraphs(form.body).map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 12)}`}>{paragraph}</p>) : <p>اكتب نص الكتاب ليظهر هنا.</p>}</div>}</section>{renderCanvasBlocks(firstPageBlocks, 0)}{form.pages.length === 1 && (!isHidden('closing') || !isHidden('signature')) && <div className="official-letter-last-page-footer">{renderClosingSignature()}</div>}</section>{form.pages.slice(1).map((page, pageIndex) => <section className="official-letter-export-page official-letter-additional-page" key={page.id}><div className="official-letter-additional-header"><strong>{form.institution || '—'}</strong><span>صفحة {pageIndex + 2}</span></div><div className="official-letter-additional-content">{renderCanvasBlocks(page.blocks, pageIndex + 1)}</div>{pageIndex === form.pages.length - 2 && (!isHidden('closing') || !isHidden('signature')) && <div className="official-letter-additional-page-footer">{renderClosingSignature()}</div>}</section>)}</article></div></section>
     </div>
   </main>;
 }
