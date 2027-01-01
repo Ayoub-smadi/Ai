@@ -104,22 +104,58 @@ function isRateLimited(ip: string): boolean {
   return false;
 }
 
-async function loadTrainingKnowledge(): Promise<string> {
+// Admin-added knowledge must only influence an answer when the visitor
+// actually asks about it. Score each source against the current question
+// (plus recent conversation) by shared significant terms; sources with no
+// topical overlap are not injected into the prompt at all.
+const KNOWLEDGE_STOP_WORDS = new Set([
+  "التي", "الذي", "هذا", "هذه", "ذلك", "على", "إلى", "من", "في", "عن", "أن", "إن", "ما", "لا", "لم", "لن",
+  "هو", "هي", "كان", "كانت", "يكون", "عند", "بعد", "قبل", "مع", "بين", "أو", "و", "ثم", "حتى", "إذا", "لقد",
+  "قد", "كل", "أي", "كيف", "ماذا", "متى", "أين", "لماذا", "هل", "the", "a", "an", "and", "or", "of", "to", "in",
+  "is", "are", "was", "were", "it", "its", "this", "that", "with", "for", "on", "at", "by", "from", "how", "what",
+]);
+
+function knowledgeTerms(text: string): Set<string> {
+  const normalized = text
+    .toLocaleLowerCase("ar")
+    .replace(/[ً-ْٰ]/g, "")
+    .replace(/[إأآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ");
+  return new Set(
+    normalized.split(/\s+/).filter((term) => term.length >= 3 && !KNOWLEDGE_STOP_WORDS.has(term)),
+  );
+}
+
+async function loadRelevantTrainingKnowledge(queryTexts: string[]): Promise<string> {
+  const query = knowledgeTerms(queryTexts.join(" "));
+  if (!query.size) return "";
   try {
     const rows = await db
       .select({ value: clientStorageTable.storageValue })
       .from(clientStorageTable)
       .where(eq(clientStorageTable.scope, "training"));
-    const sources = rows.flatMap((row) => {
+    const scored = rows.flatMap((row) => {
       try {
         const source = JSON.parse(row.value) as { name?: unknown; content?: unknown; usable?: unknown };
         if (source.usable === false || typeof source.content !== "string" || !source.content.trim()) return [];
-        return [`المصدر: ${typeof source.name === "string" ? source.name : "مصدر معرفة"}\n${source.content.trim()}`];
+        const name = typeof source.name === "string" ? source.name : "مصدر معرفة";
+        const content = source.content.trim();
+        const terms = knowledgeTerms(`${name}\n${content}`);
+        let score = 0;
+        for (const term of query) if (terms.has(term)) score += 1;
+        return [{ name, content, score }];
       } catch {
         return [];
       }
-    });
-    return sources.join("\n\n").slice(0, 120_000);
+    }).filter((source) => source.score > 0);
+    scored.sort((a, b) => b.score - a.score);
+    return scored
+      .slice(0, 5)
+      .map((source) => `المصدر: ${source.name}\n${source.content}`)
+      .join("\n\n")
+      .slice(0, 60_000);
   } catch {
     return "";
   }
@@ -233,7 +269,10 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     }
     return;
   }
-  const trainingKnowledge = await loadTrainingKnowledge();
+  const trainingKnowledge = await loadRelevantTrainingKnowledge([
+    message,
+    ...history.slice(-4).map((entry) => entry.content),
+  ]);
   const systemPrompt = [
     "أنت المساعد الزراعي الذكي للموقع، وتخدم المستخدمين في أي دولة. لا تفترض أن المستخدم في الأردن أو في أي بلد آخر من اسم الموقع أو لغة السؤال أو بيانات التدريب.",
     "اختصاصك حصراً: النباتات والشتلات والأشجار والمحاصيل والتربة والري والسقاية والتسميد والآفات والأمراض النباتية والمشاتل وتنسيق الحدائق واللاندسكيب.",
@@ -247,8 +286,8 @@ router.post("/agriculture-chat", async (req, res): Promise<void> => {
     "لا تقدّم تشخيصاً قطعياً من صورة واحدة، ولا تذكر جرعات مبيدات خطرة دون ملصق المنتج أو فحص مهندس زراعي. نبّه إلى فحص التربة أو مراجعة مهندس عند الحاجة.",
     `صفحة الاستخدام الحالية: ${context}. في صفحة plant-treatment حلّل العلامات الظاهرة في النبات ثم أعطِ جواباً مختصراً ومنظماً يتضمن: الاحتمال الأقرب، خطوات العلاج والعناية العملية، وما يجب تجنبه، واسأل عن معلومة واحدة فقط إذا كانت ضرورية. لا تكتفِ بوصف الأعراض. في plants ركّز على العناية والري، وفي landscape-editor ركّز على توزيع النباتات والعناصر في المخطط.`,
     trainingKnowledge
-      ? `معرفة صاحب الموقع المحفوظة في قاعدة التدريب (استخدمها كمصدر سياقي فقط، ولا تعتبرها تحديداً جغرافياً للمستخدم. إذا وجدت فيها جواباً مباشراً مرتبطاً بالسؤال، فاعتمده دون افتراض أن المستخدم في الأردن؛ وإذا لم تجد جواباً، أجب من معرفتك العامة. لا تخترع حقائق غير موجودة في المعرفة المحفوظة):\n${trainingKnowledge}`
-      : "لا توجد معرفة إضافية محفوظة في قاعدة التدريب.",
+      ? `معرفة صاحب الموقع المحفوظة في قاعدة التدريب والمرتبطة بسؤال المستخدم (استخدمها كمصدر سياقي فقط عند الحاجة، ولا تعتبرها تحديداً جغرافياً للمستخدم. إذا وجدت فيها جواباً مباشراً مرتبطاً بالسؤال، فاعتمده دون افتراض أن المستخدم في الأردن؛ وإذا لم تجد جواباً، أجب من معرفتك العامة. لا تخترع حقائق غير موجودة في المعرفة المحفوظة):\n${trainingKnowledge}`
+      : "لا توجد معرفة إضافية مرتبطة بهذا السؤال في قاعدة التدريب؛ أجب من معرفتك العامة الزراعية.",
   ].join("\n");
 
   try {
